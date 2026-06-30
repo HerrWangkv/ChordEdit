@@ -1,0 +1,24 @@
+{
+  "source": "arxiv",
+  "title": "NeRF: Neural Radiance Field in 3D Vision: A Comprehensive Review (Updated Post-Gaussian Splatting)",
+  "authors": [
+    "Kyle Gao",
+    "Yina Gao",
+    "Hongjie He",
+    "Dening Lu",
+    "Linlin Xu",
+    "Jonathan Li"
+  ],
+  "abstract": "In March 2020, Neural Radiance Field (NeRF) revolutionized Computer Vision, allowing for implicit, neural network-based scene representation and novel view synthesis. NeRF models have found diverse applications in robotics, urban mapping, autonomous navigation, virtual reality/augmented reality, and more. In August 2023, Gaussian Splatting, a direct competitor to the NeRF-based framework, was proposed, gaining tremendous momentum and overtaking NeRF-based research in terms of interest as the dominant framework for novel view synthesis. We present a comprehensive survey of NeRF papers from the past five years (2020-2025). These include papers from the pre-Gaussian Splatting era, where NeRF dominated the field for novel view synthesis and 3D implicit and hybrid representation neural field learning. We also include works from the post-Gaussian Splatting era where NeRF and implicit/hybrid neural fields found more niche applications.\n  Our survey is organized into architecture and application-based taxonomies in the pre-Gaussian Splatting era, as well as a categorization of active research areas for NeRF, neural field, and implicit/hybrid neural representation methods. We provide an introduction to the theory of NeRF and its training via differentiable volume rendering. We also present a benchmark comparison of the performance and speed of classical NeRF, implicit and hybrid neural representation, and neural field models, and an overview of key datasets.",
+  "year": 2022,
+  "published": "2022-10-01T21:35:11Z",
+  "landing_page": "https://arxiv.org/abs/2210.00379v8",
+  "pdf_url": "https://arxiv.org/pdf/2210.00379v8.pdf",
+  "doi": "10.26599/CVM.2026.9450535",
+  "arxiv_id": "2210.00379v8",
+  "venue": "arXiv",
+  "rank": 2,
+  "paper_slug": "2210-00379v8-2022-nerf-neural-radiance-field-in-3d-vision-a-comprehensive-review",
+  "local_pdf_path": "/storage_local/kwang/repos/ChordEdit/.pipeline/literature/multiview-consistent-editing/papers/2210-00379v8-2022-nerf-neural-radiance-field-in-3d-vision-a-comprehensive-review/paper.pdf",
+  "pdf_status": "downloaded"
+}

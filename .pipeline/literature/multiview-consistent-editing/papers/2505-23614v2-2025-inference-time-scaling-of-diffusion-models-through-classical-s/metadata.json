@@ -1,0 +1,25 @@
+{
+  "source": "arxiv",
+  "title": "Inference-time Scaling of Diffusion Models through Classical Search",
+  "authors": [
+    "Xiangcheng Zhang",
+    "Haowei Lin",
+    "Haotian Ye",
+    "James Zou",
+    "Jianzhu Ma",
+    "Yitao Liang",
+    "Yilun Du"
+  ],
+  "abstract": "Classical search algorithms have long underpinned modern artificial intelligence. In this work, we tackle the challenge of inference-time control in diffusion models -- adapting generated outputs to meet diverse test-time objectives -- using principles from classical search. We propose a general framework that orchestrates local and global search to efficiently navigate the generative space. It employs a theoretically grounded local search via annealed Langevin MCMC and performs compute-efficient global exploration using breadth-first and depth-first tree search. We evaluate our approach on a range of challenging domains, including planning, offline reinforcement learning, and image generation. Across all tasks, we observe significant gains in both performance and efficiency. These results show that classical search provides a principled and practical foundation for inference-time scaling in diffusion models. Project page at https://diffusion-inference-scaling.github.io/.",
+  "year": 2025,
+  "published": "2025-05-29T16:22:40Z",
+  "landing_page": "https://arxiv.org/abs/2505.23614v2",
+  "pdf_url": "https://arxiv.org/pdf/2505.23614v2.pdf",
+  "doi": null,
+  "arxiv_id": "2505.23614v2",
+  "venue": "arXiv",
+  "rank": 1,
+  "paper_slug": "2505-23614v2-2025-inference-time-scaling-of-diffusion-models-through-classical-s",
+  "local_pdf_path": "/storage_local/kwang/repos/ChordEdit/.pipeline/literature/multiview-consistent-editing/papers/2505-23614v2-2025-inference-time-scaling-of-diffusion-models-through-classical-s/paper.pdf",
+  "pdf_status": "downloaded"
+}

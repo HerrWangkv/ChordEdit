@@ -1,0 +1,77 @@
+{
+  "version": 1,
+  "topic": "Multi-View Consistent Image Editing built on ChordEdit",
+  "generated": "2026-06-29",
+  "ideas": [
+    {
+      "id": "I1",
+      "name": "CorrChord:对应点耦合的单步传输 (Correspondence-Coupled One-Step Transport)",
+      "one_liner": "在 ChordEdit 的传输速度场 u_hat 上直接施加跨视角对应点一致性约束,单步完成多视角一致编辑,免去去噪轨迹 unroll。",
+      "core_idea": "用现成匹配/光流(或已知相机+深度)建立视图间稠密对应;在单步更新 x=x_src+step_scale·u_hat 中,对对应像素的 u_hat(编辑位移)做一致性投影/平均,使同一物点在各视角获得一致编辑位移。",
+      "breaks": {
+        "paper": "Correspondence Guidance (arXiv 2511.22228)",
+        "limitation": "其一致性靠对去噪轨迹做昂贵的梯度 unroll 且一次只编辑一张图;ChordEdit 单步只有一次更新,约束直接作用于 u_hat,免 unroll、可批量。"
+      },
+      "novelty_hook": "首个把对应点一致性作用在'单步传输位移场'而非'多步去噪轨迹'上的方法。",
+      "scores": {
+        "novelty": 4,
+        "feasibility": 5,
+        "impact": 4,
+        "rationale": "新颖4:对应一致性已有(2511.22228),但作用在单步 u_hat 位移场、免轨迹 unroll 是新机制。可行5:u_hat 在 pipeline_chord.py 显式可取,对应可用现成匹配/光流或已知相机+深度,免训练,改动集中在 _run_edit。影响4:直击 速度×一致×免训练 niche,对比 RL3DEdit(需训练)与 2511.22228(慢)都有清晰卖点。主风险:遮挡/视差处对应失效→需融合/置信加权。"
+      }
+    },
+    {
+      "id": "I2",
+      "name": "VGGT-Guided Transport:推理时几何引导,免 RL (Training-Free VGGT-Guided Transport)",
+      "one_liner": "借用 RL3DEdit 的 VGGT 可验证 3D 一致性洞见,但把它从训练奖励改为推理时对 u_hat 的显式校正,无需 RL 微调。",
+      "core_idea": "把一组视图的当前编辑结果送入 VGGT,得到置信图/位姿/点图;用其几何梯度信号在单步内校正 u_hat,使各视图收敛到 3D 一致流形。可选轻量数步迭代但不训练。",
+      "breaks": {
+        "paper": "RL3DEdit (arXiv 2603.03143)",
+        "limitation": "RL3DEdit 需 GRPO 训练(~2天/组)且存在奖励黑客→过平滑;改为推理时显式约束可免训练,并用 anchor 的真实细节抑制坍塌。"
+      },
+      "novelty_hook": "把 3D 基础模型(VGGT)从'RL 奖励'重定位为'推理时几何引导',且与单步 transport 结合。",
+      "scores": {
+        "novelty": 5,
+        "feasibility": 3,
+        "impact": 5,
+        "rationale": "新颖5:把 VGGT 从训练奖励重定位为推理时显式约束,且配单步 transport,直接区别于 2026 最强竞品 RL3DEdit。可行3:需集成 VGGT 并对 u_hat 反传几何梯度,VGGT 前向重、单步内引导工程量大;且 VGGT 引导可能复现 RL3DEdit 的低频/过平滑坍塌,需 anchor 细节保护。影响5:正面回应 SOTA,若成立故事极强。"
+      }
+    },
+    {
+      "id": "I3",
+      "name": "Anchor-Propagate Transport:关键视图一步传播 (Single-Step Anchor Propagation)",
+      "one_liner": "只在 1–2 个 anchor 视图上做高质量 ChordEdit,再用对应关系把编辑位移一步 warp/融合到其余视图。",
+      "core_idea": "anchor 视图正常单步编辑;对其余视图,用对应关系把 anchor 的 u_hat 反投影/重投影为该视图的初始位移,再用一次局部 transport 修补遮挡/视差。继承 ViCA-NeRF 的传播范式但全程单步、免训练。",
+      "breaks": {
+        "paper": "ViCA-NeRF (arXiv 2402.00864)",
+        "limitation": "ViCA-NeRF 面向 NeRF、依赖 NeRF 深度且两阶段多步;本方法仅需 2D 对应、全程单步、与 3D 表征解耦。"
+      },
+      "novelty_hook": "把关键视图传播压缩到单步 transport,且不绑定 NeRF/3DGS。",
+      "scores": {}
+    },
+    {
+      "id": "I4",
+      "name": "CrossView-Attn Chord:跨视图注意力注入的单步编辑 (Cross-View Attention in One Step)",
+      "one_liner": "在 ChordEdit 的 UNet 里把自注意力扩成跨视图注意力,让所有视图在单步前向中互相看见,隐式获得一致性。",
+      "core_idea": "借 GaussCtrl 的跨图 attention,但保持单步:在 u_hat 估计的 UNet 前向中,把多视图 latent 拼批做共享 key/value(可加极线/对应偏置),使编辑特征在视图间对齐;无需额外训练(training-free attention 注入)。",
+      "breaks": {
+        "paper": "GaussCtrl (arXiv 2403.08733)",
+        "limitation": "GaussCtrl 多步(ControlNet+inversion)且依赖深度条件、面向 3DGS 管线;本方法单步、可免深度、表征无关。"
+      },
+      "novelty_hook": "首个在单步 transport 编辑器中做 training-free 跨视图注意力。",
+      "scores": {}
+    },
+    {
+      "id": "I5",
+      "name": "MVChord-Bench:单步多视角编辑基准 + 一致性度量 (Benchmark & Metric)",
+      "one_liner": "建立专门评测'单步/少步 2D 多视角编辑'的协议与一致性指标,填补 Gap 4,作为前述方法的统一试验台。",
+      "core_idea": "整合 IN2N scenes/Mip-NeRF360 多视角数据 + PIE-Bench 风格提示;定义不依赖 3D 重建的跨视角一致性度量(对应点 LPIPS、重投影一致性、MEt3R/VGGT 一致性分),并报告步数/时延,使'速度×一致性'象限可量化对比。",
+      "breaks": {
+        "paper": "RL3DEdit (2603.03143) / Correspondence Guidance (2511.22228)",
+        "limitation": "现有评测多绑定 NeRF/3DGS 重建后渲染,缺少针对 2D 多视角编辑本身、且显式计入步数/时延的协议。"
+      },
+      "novelty_hook": "把'步数/时延'纳入一致性评测主轴,服务单步路线的公平对比。",
+      "scores": {}
+    }
+  ]
+}

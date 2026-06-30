@@ -1,0 +1,20 @@
+{
+  "source": "arxiv",
+  "title": "ViCA-NeRF: View-Consistency-Aware 3D Editing of Neural Radiance Fields",
+  "authors": [
+    "Jiahua Dong",
+    "Yu-Xiong Wang"
+  ],
+  "abstract": "We introduce ViCA-NeRF, the first view-consistency-aware method for 3D editing with text instructions. In addition to the implicit neural radiance field (NeRF) modeling, our key insight is to exploit two sources of regularization that explicitly propagate the editing information across different views, thus ensuring multi-view consistency. For geometric regularization, we leverage the depth information derived from NeRF to establish image correspondences between different views. For learned regularization, we align the latent codes in the 2D diffusion model between edited and unedited images, enabling us to edit key views and propagate the update throughout the entire scene. Incorporating these two strategies, our ViCA-NeRF operates in two stages. In the initial stage, we blend edits from different views to create a preliminary 3D edit. This is followed by a second stage of NeRF training, dedicated to further refining the scene's appearance. Experimental results demonstrate that ViCA-NeRF provides more flexible, efficient (3 times faster) editing with higher levels of consistency and details, compared with the state of the art. Our code is publicly available.",
+  "year": 2024,
+  "published": "2024-02-01T18:59:09Z",
+  "landing_page": "https://arxiv.org/abs/2402.00864v1",
+  "pdf_url": "https://arxiv.org/pdf/2402.00864v1.pdf",
+  "doi": null,
+  "arxiv_id": "2402.00864v1",
+  "venue": "arXiv",
+  "rank": 3,
+  "paper_slug": "2402-00864v1-2024-vica-nerf-view-consistency-aware-3d-editing-of-neural-radiance",
+  "local_pdf_path": "/storage_local/kwang/repos/ChordEdit/.pipeline/literature/multiview-consistent-editing/papers/2402-00864v1-2024-vica-nerf-view-consistency-aware-3d-editing-of-neural-radiance/paper.pdf",
+  "pdf_status": "downloaded"
+}

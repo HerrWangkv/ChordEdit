@@ -1,0 +1,24 @@
+{
+  "source": "arxiv",
+  "title": "DNAEdit: Direct Noise Alignment for Text-Guided Rectified Flow Editing",
+  "authors": [
+    "Chenxi Xie",
+    "Minghan Li",
+    "Shuai Li",
+    "Yuhui Wu",
+    "Qiaosi Yi",
+    "Lei Zhang"
+  ],
+  "abstract": "Leveraging the powerful generation capability of large-scale pretrained text-to-image models, training-free methods have demonstrated impressive image editing results. Conventional diffusion-based methods, as well as recent rectified flow (RF)-based methods, typically reverse synthesis trajectories by gradually adding noise to clean images, during which the noisy latent at the current timestep is used to approximate that at the next timesteps, introducing accumulated drift and degrading reconstruction accuracy. Considering the fact that in RF the noisy latent is estimated through direct interpolation between Gaussian noises and clean images at each timestep, we propose Direct Noise Alignment (DNA), which directly refines the desired Gaussian noise in the noise domain, significantly reducing the error accumulation in previous methods. Specifically, DNA estimates the velocity field of the interpolated noised latent at each timestep and adjusts the Gaussian noise by computing the difference between the predicted and expected velocity field. We validate the effectiveness of DNA and reveal its relationship with existing RF-based inversion methods. Additionally, we introduce a Mobile Velocity Guidance (MVG) to control the target prompt-guided generation process, balancing image background preservation and target object editability. DNA and MVG collectively constitute our proposed method, namely DNAEdit. Finally, we introduce DNA-Bench, a long-prompt benchmark, to evaluate the performance of advanced image editing models. Experimental results demonstrate that our DNAEdit achieves superior performance to state-of-the-art text-guided editing methods. Codes and benchmark will be available at \\href{ https://xiechenxi99.github.io/DNAEdit/}{https://xiechenxi99.github.io/DNAEdit/}.",
+  "year": 2025,
+  "published": "2025-06-02T08:41:33Z",
+  "landing_page": "https://arxiv.org/abs/2506.01430v1",
+  "pdf_url": "https://arxiv.org/pdf/2506.01430v1.pdf",
+  "doi": null,
+  "arxiv_id": "2506.01430v1",
+  "venue": "arXiv",
+  "rank": 1,
+  "paper_slug": "2506-01430v1-2025-dnaedit-direct-noise-alignment-for-text-guided-rectified-flow-",
+  "local_pdf_path": "/storage_local/kwang/repos/ChordEdit/.pipeline/literature/multiview-consistent-editing/papers/2506-01430v1-2025-dnaedit-direct-noise-alignment-for-text-guided-rectified-flow-/paper.pdf",
+  "pdf_status": "downloaded"
+}

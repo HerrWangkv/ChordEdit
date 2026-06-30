@@ -1,0 +1,12 @@
+{
+  "input_path": "/storage_local/kwang/repos/ChordEdit/.pipeline/literature/multiview-consistent-editing/papers/2606-13247v1-2026-epig-emotion-based-prompting-for-personalised-image-generation/paper.pdf",
+  "output_dir": "/storage_local/kwang/repos/ChordEdit/.pipeline/literature/multiview-consistent-editing/papers/2606-13247v1-2026-epig-emotion-based-prompting-for-personalised-image-generation/ocr/paper",
+  "backend": "pdfminer",
+  "documents": [
+    {
+      "markdown_path": "/storage_local/kwang/repos/ChordEdit/.pipeline/literature/multiview-consistent-editing/papers/2606-13247v1-2026-epig-emotion-based-prompting-for-personalised-image-generation/ocr/paper/doc_0.md",
+      "markdown_image_paths": [],
+      "output_image_paths": []
+    }
+  ]
+}

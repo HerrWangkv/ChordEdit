@@ -186,15 +186,21 @@ class ChordEditPipeline(DiffusionPipeline):
     @torch.no_grad()
     def __call__(
         self,
-        image: Image.Image | torch.Tensor,
+        image: Image.Image | torch.Tensor | List[Image.Image],
         *,
         source_prompt: str,
         target_prompt: str,
         edit_config: Optional[Dict[str, Any]] = None,
         seed: Optional[int] = None,
         output_type: str = "pil",
+        use_coupling: bool = False,
+        coupling_alpha: float = 0.5,
+        flow_threshold: float = 2.0,
+        use_vggt_guidance: bool = False,
+        vggt_steps: int = 2,
+        vggt_lr: float = 0.02,
     ) -> ChordEditPipelineOutput:
-        """Run ChordEdit once on a single image."""
+        """Run ChordEdit on a single image or multiple views (with consistency coupling)."""
 
         cfg = dict(self.default_edit_config)
         if edit_config:
@@ -204,10 +210,19 @@ class ChordEditPipeline(DiffusionPipeline):
         if missing:
             raise ValueError(f"edit_config is missing required keys: {missing}")
 
-        pixel_values = self._prepare_image_tensor(image)
+        # Handle multi-view image list or single image/tensor
+        if isinstance(image, list):
+            image_list = image
+            tensors = [self._prepare_image_tensor(img) for img in image_list]
+            pixel_values = torch.cat(tensors, dim=0)
+        else:
+            image_list = [image] if isinstance(image, Image.Image) else []
+            pixel_values = self._prepare_image_tensor(image)
+
         latents = self._encode_image_to_latent(pixel_values)
-        src_embed = self.encode_prompt([source_prompt])
-        tgt_embed = self.encode_prompt([target_prompt])
+        batch_size = latents.shape[0]
+        src_embed = self.encode_prompt([source_prompt]).repeat(batch_size, 1, 1)
+        tgt_embed = self.encode_prompt([target_prompt]).repeat(batch_size, 1, 1)
 
         output_latents: List[torch.Tensor] = []
         decoded_batches: List[torch.Tensor] = []
@@ -221,12 +236,25 @@ class ChordEditPipeline(DiffusionPipeline):
             num_noises=edit_params["noise_samples"],
         )
 
+        # Compute optical flows and consistency masks if multi-view coupling is enabled
+        flows = None
+        masks = None
+        if use_coupling and len(image_list) > 1:
+            flows, masks = self._compute_flows_and_masks(image_list, flow_threshold=flow_threshold)
+
         x0_pred = self._run_edit(
             x_src=latents,
             src_embed=src_embed,
             edit_embed=tgt_embed,
             noise=noise_list,
             params=edit_params,
+            flows=flows,
+            masks=masks,
+            use_coupling=use_coupling,
+            coupling_alpha=coupling_alpha,
+            use_vggt_guidance=use_vggt_guidance,
+            vggt_steps=vggt_steps,
+            vggt_lr=vggt_lr,
         )
 
         decoded = self._decode_latent_to_image(x0_pred)
@@ -342,7 +370,7 @@ class ChordEditPipeline(DiffusionPipeline):
         return hidden.to(device=self._device, dtype=self._compute_dtype)
 
     def _tensor_to_pil(self, tensor: torch.Tensor) -> List[Image.Image]:
-        tensor = tensor.detach().cpu().clamp(0.0, 1.0)
+        tensor = tensor.detach().cpu().float().clamp(0.0, 1.0)
         to_pil = transforms.ToPILImage()
         return [to_pil(sample) for sample in tensor]
 
@@ -425,7 +453,19 @@ class ChordEditPipeline(DiffusionPipeline):
         x0_pred = (z_t - sigma_t * noise_pred) / alpha_t
         return x0_pred
 
-    def _u_estimate(self, x_anchor, src_embed, edit_embed, noise, t_s: float, delta: float):
+    def _u_estimate(
+        self,
+        x_anchor,
+        src_embed,
+        edit_embed,
+        noise,
+        t_s: float,
+        delta: float,
+        flows: Optional[Dict[tuple[int, int], torch.Tensor]] = None,
+        masks: Optional[Dict[tuple[int, int], torch.Tensor]] = None,
+        use_coupling: bool = False,
+        coupling_alpha: float = 0.5,
+    ):
         batch, device = x_anchor.shape[0], x_anchor.device
         t_idx_s = self._time_to_index(batch, t_s, device=device)
         t_idx_s0 = self._time_to_index(batch, max(0.0, t_s - delta), device=device)
@@ -482,8 +522,14 @@ class ChordEditPipeline(DiffusionPipeline):
 
         denom = (t_s + delta)
         if denom <= 1e-6:
-            return dv_s
-        return (delta * dv_s + t_s * dv_s0) / denom
+            u_hat = dv_s
+        else:
+            u_hat = (delta * dv_s + t_s * dv_s0) / denom
+
+        if use_coupling and flows is not None and masks is not None:
+            u_hat = self._apply_coupling(u_hat, flows, masks, coupling_alpha)
+
+        return u_hat
 
     def _run_edit(
         self,
@@ -492,6 +538,13 @@ class ChordEditPipeline(DiffusionPipeline):
         edit_embed: torch.Tensor,
         noise: List[torch.Tensor],
         params: Dict[str, Any],
+        flows: Optional[Dict[tuple[int, int], torch.Tensor]] = None,
+        masks: Optional[Dict[tuple[int, int], torch.Tensor]] = None,
+        use_coupling: bool = False,
+        coupling_alpha: float = 0.5,
+        use_vggt_guidance: bool = False,
+        vggt_steps: int = 2,
+        vggt_lr: float = 0.02,
     ) -> torch.Tensor:
         device = x_src.device
         if params["n_steps"] == 1:
@@ -513,7 +566,19 @@ class ChordEditPipeline(DiffusionPipeline):
                 noise,
                 float(t_s),
                 params["t_delta"],
+                flows=flows,
+                masks=masks,
+                use_coupling=use_coupling,
+                coupling_alpha=coupling_alpha,
             )
+            
+            if use_vggt_guidance and x_src.shape[0] > 1:
+                u_hat = self._optimize_u_hat_with_vggt(
+                    u_hat, x_curr, noise, params,
+                    vggt_steps=vggt_steps,
+                    vggt_lr=vggt_lr,
+                )
+                
             x_curr = x_curr + params["step_scale"] * u_hat
 
         if params["cleanup"]:
@@ -521,3 +586,254 @@ class ChordEditPipeline(DiffusionPipeline):
             x_curr = self._pred_x0(x_curr, t_end_idx, edit_embed, noise[0])
 
         return x_curr
+
+    def _init_vggt(self) -> None:
+        if not hasattr(self, "_vggt_model") or self._vggt_model is None:
+            from vggt.models.vggt import VGGT
+            LOGGER.info("Loading VGGT model weights for inference guidance...")
+            self._vggt_model = VGGT.from_pretrained("facebook/VGGT-1B").to(device=self._device, dtype=torch.float32)
+            self._vggt_model.eval()
+            for p in self._vggt_model.parameters():
+                p.requires_grad = False
+
+    def _optimize_u_hat_with_vggt(
+        self,
+        u_hat: torch.Tensor,
+        x_curr: torch.Tensor,
+        noise: List[torch.Tensor],
+        params: Dict[str, Any],
+        vggt_steps: int = 2,
+        vggt_lr: float = 0.02,
+        vggt_loss_weights: dict[str, float] = None,
+    ) -> torch.Tensor:
+        """
+        Optimize u_hat at inference time using VGGT 3D consistency guidance.
+        """
+        if vggt_loss_weights is None:
+            vggt_loss_weights = {"point": 1.0, "pose": 0.5, "conf": 0.1}
+
+        self._init_vggt()
+
+        # 1. Establish reference 3D structure using original edited state (before this step's update)
+        with torch.no_grad():
+            orig_images = self._decode_latent_to_image(x_curr) # (M, 3, H, W)
+            H, W = orig_images.shape[-2:]
+            H_new = ((H + 13) // 14) * 14
+            W_new = ((W + 13) // 14) * 14
+            
+            orig_images_vggt = torch.nn.functional.interpolate(
+                orig_images.to(dtype=torch.float32), size=(H_new, W_new), mode="bilinear", align_corners=True
+            )
+            orig_predictions = self._vggt_model(orig_images_vggt)
+            
+            p_orig = orig_predictions["world_points"].detach()          # (1, M, H_new, W_new, 3)
+            c_orig = orig_predictions["world_points_conf"].detach()     # (1, M, H_new, W_new)
+            pose_orig = orig_predictions["pose_enc"].detach()           # (1, M, 9)
+
+        # 2. Setup optimization on u_hat
+        u_hat_param = u_hat.detach().clone().requires_grad_(True)
+        optimizer = torch.optim.SGD([u_hat_param], lr=vggt_lr)
+
+        # Enable grad explicitly since __call__ runs under torch.no_grad()
+        with torch.enable_grad():
+            for step in range(vggt_steps):
+                optimizer.zero_grad()
+                
+                # Predict next latents
+                x_next = x_curr + params["step_scale"] * u_hat_param
+                
+                # Decode to pixel space (keeping gradients tracked)
+                edited_images = self._decode_latent_to_image(x_next) # (M, 3, H, W)
+                edited_images_vggt = torch.nn.functional.interpolate(
+                    edited_images.to(dtype=torch.float32), size=(H_new, W_new), mode="bilinear", align_corners=True
+                )
+                
+                # Feed to VGGT
+                # Add batch dimension: shape becomes (1, M, 3, H_new, W_new)
+                vggt_in = edited_images_vggt.unsqueeze(0)
+                predictions = self._vggt_model(vggt_in)
+                
+                p_edit = predictions["world_points"]          # (1, M, H_new, W_new, 3)
+                c_edit = predictions["world_points_conf"]     # (1, M, H_new, W_new)
+                pose_edit = predictions["pose_enc"]           # (1, M, 9)
+                
+                # Compute losses
+                # Point consistency: L1 distance weighted by confidence
+                loss_point = torch.mean(c_orig.unsqueeze(-1) * torch.abs(p_edit - p_orig))
+                
+                # Pose consistency: camera pose alignment
+                loss_pose = torch.mean((pose_edit - pose_orig) ** 2)
+                
+                # Confidence maximization: prevent flat untextured collapse
+                loss_conf = -torch.mean(c_edit)
+                
+                loss = (
+                    vggt_loss_weights["point"] * loss_point +
+                    vggt_loss_weights["pose"] * loss_pose +
+                    vggt_loss_weights["conf"] * loss_conf
+                )
+                
+                loss.backward()
+                
+                # Clip gradients to prevent high-frequency adversarial noise
+                torch.nn.utils.clip_grad_norm_([u_hat_param], max_norm=1.0)
+                
+                optimizer.step()
+
+        return u_hat_param.detach()
+
+    def _warp_tensor(self, tensor: torch.Tensor, flow: torch.Tensor) -> torch.Tensor:
+        """
+        Warp a PyTorch tensor using a flow map.
+        tensor: (B, C, H, W)
+        flow: (B, 2, H, W) - flow values in pixels (scaled to match tensor's grid resolution)
+        """
+        B, C, H, W = tensor.shape
+        grid_y, grid_x = torch.meshgrid(
+            torch.arange(0, H, device=tensor.device),
+            torch.arange(0, W, device=tensor.device),
+            indexing="ij"
+        )
+        grid = torch.stack((grid_x, grid_y), dim=-1).float()  # (H, W, 2)
+        grid = grid.unsqueeze(0).expand(B, -1, -1, -1)        # (B, H, W, 2)
+
+        # flow is (B, 2, H, W), transpose to (B, H, W, 2)
+        flow_tr = flow.permute(0, 2, 3, 1)
+
+        target_grid = grid + flow_tr
+        target_grid[..., 0] = 2.0 * target_grid[..., 0] / (W - 1) - 1.0
+        target_grid[..., 1] = 2.0 * target_grid[..., 1] / (H - 1) - 1.0
+
+        target_grid = target_grid.to(dtype=tensor.dtype)
+        return torch.nn.functional.grid_sample(
+            tensor, target_grid, align_corners=True, mode="bilinear", padding_mode="border"
+        )
+
+    def _compute_flows_and_masks(
+        self,
+        image_list: List[Image.Image],
+        flow_threshold: float = 2.0,
+    ) -> tuple[dict[tuple[int, int], torch.Tensor], dict[tuple[int, int], torch.Tensor]]:
+        """
+        Compute all-pairs optical flow and consistency masks at 512x512,
+        then downsample to 64x64 latent space.
+        """
+        import cv2
+        M = len(image_list)
+        flows = {}
+        masks = {}
+
+        # Convert PIL images to grayscale numpy arrays for Farneback
+        grays = []
+        for img in image_list:
+            # ensure image is resized to image_size first
+            img_resized = img.resize((self.image_size, self.image_size), Image.Resampling.LANCZOS)
+            gray = cv2.cvtColor(np.array(img_resized), cv2.COLOR_RGB2GRAY)
+            grays.append(gray)
+
+        # 1. Compute flows at image_size (usually 512x512)
+        raw_flows = {}
+        for i in range(M):
+            for j in range(M):
+                if i == j:
+                    continue
+                # Flow from i to j (how to warp j to i)
+                flow = cv2.calcOpticalFlowFarneback(
+                    grays[i], grays[j], None, 0.5, 3, 15, 3, 5, 1.2, 0
+                )
+                raw_flows[(i, j)] = flow
+
+        # 2. Compute bidirectional consistency masks at image_size
+        raw_masks = {}
+        for i in range(M):
+            for j in range(M):
+                if i == j:
+                    continue
+                flow_i_to_j = raw_flows[(i, j)]
+                flow_j_to_i = raw_flows[(j, i)]
+
+                # Convert to torch tensors for warping
+                tensor_flow_i_to_j = torch.from_numpy(flow_i_to_j).permute(2, 0, 1).unsqueeze(0).float().to(self._device)
+                tensor_flow_j_to_i = torch.from_numpy(flow_j_to_i).permute(2, 0, 1).unsqueeze(0).float().to(self._device)
+
+                # Warp flow_j_to_i to view i coordinates using flow_i_to_j
+                # warp_tensor takes flow in (B, 2, H, W)
+                flow_j_to_i_warped = self._warp_tensor(tensor_flow_j_to_i, tensor_flow_i_to_j)
+
+                # Round-trip displacement
+                inconsistency = tensor_flow_i_to_j + flow_j_to_i_warped
+                sq_error = torch.sum(inconsistency ** 2, dim=1, keepdim=True) # (1, 1, H, W)
+
+                # Mask: 1 if consistent, 0 if inconsistent (occluded)
+                mask = (sq_error < flow_threshold ** 2).float()
+                raw_masks[(i, j)] = mask
+
+        # 3. Downsample flows and masks to 64x64 latent space
+        for (i, j) in raw_flows:
+            flow = raw_flows[(i, j)]
+            # Permute to (1, 2, H, W)
+            flow_tensor = torch.from_numpy(flow).permute(2, 0, 1).unsqueeze(0).float().to(self._device)
+            # Resize flow and scale (assuming 512 -> 64 latent scale)
+            scale = 64.0 / self.image_size
+            flow_64 = torch.nn.functional.interpolate(
+                flow_tensor, size=(64, 64), mode="bilinear", align_corners=True
+            ) * scale
+            flows[(i, j)] = flow_64
+
+        for (i, j) in raw_masks:
+            mask = raw_masks[(i, j)]
+            # Resize mask
+            mask_64 = torch.nn.functional.interpolate(
+                mask, size=(64, 64), mode="bilinear", align_corners=True
+            )
+            # Keep it soft (no thresholding) to allow smooth transitions at boundaries
+            masks[(i, j)] = mask_64
+
+        return flows, masks
+
+    def _apply_coupling(
+        self,
+        u_hat: torch.Tensor,
+        flows: dict[tuple[int, int], torch.Tensor],
+        masks: dict[tuple[int, int], torch.Tensor],
+        alpha: float = 0.5,
+    ) -> torch.Tensor:
+        """
+        Apply occlusion-weighted multi-view consistency coupling to the velocity field u_hat.
+        u_hat: (M, C, H, W)
+        """
+        M, C, H, W = u_hat.shape
+        u_coupled = []
+
+        for i in range(M):
+            ui = u_hat[i:i+1] # (1, C, H, W)
+
+            # We want to average the warped velocity fields from all other views
+            warped_sum = torch.zeros_like(ui)
+            weight_sum = torch.zeros((1, 1, H, W), device=u_hat.device, dtype=u_hat.dtype)
+
+            for j in range(M):
+                if i == j:
+                    continue
+                uj = u_hat[j:j+1] # (1, C, H, W)
+                flow_j_to_i = flows[(j, i)] # flow to warp j to i
+                mask_j_to_i = masks[(j, i)] # visibility mask of j in i coords
+
+                uj_warped = self._warp_tensor(uj, flow_j_to_i)
+
+                warped_sum += uj_warped * mask_j_to_i
+                weight_sum += mask_j_to_i
+
+            # Avoid division by zero
+            # If weight_sum is 0, the coupled field is just the original ui
+            # Formula: u_coupled_i = (1 - alpha) * ui + alpha * (warped_sum / weight_sum)
+            safe_weight_sum = torch.where(weight_sum > 1e-5, weight_sum, torch.ones_like(weight_sum))
+            avg_warped = warped_sum / safe_weight_sum
+
+            # Apply alpha only where we have valid warped inputs
+            has_warped = (weight_sum > 1e-5).to(dtype=u_hat.dtype)
+            coupled_i = (1.0 - alpha * has_warped) * ui + (alpha * has_warped) * avg_warped
+
+            u_coupled.append(coupled_i)
+
+        return torch.cat(u_coupled, dim=0)

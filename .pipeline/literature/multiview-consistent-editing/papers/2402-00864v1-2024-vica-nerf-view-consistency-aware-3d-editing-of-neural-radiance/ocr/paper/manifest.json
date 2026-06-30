@@ -1,0 +1,12 @@
+{
+  "input_path": "/storage_local/kwang/repos/ChordEdit/.pipeline/literature/multiview-consistent-editing/papers/2402-00864v1-2024-vica-nerf-view-consistency-aware-3d-editing-of-neural-radiance/paper.pdf",
+  "output_dir": "/storage_local/kwang/repos/ChordEdit/.pipeline/literature/multiview-consistent-editing/papers/2402-00864v1-2024-vica-nerf-view-consistency-aware-3d-editing-of-neural-radiance/ocr/paper",
+  "backend": "pdfminer",
+  "documents": [
+    {
+      "markdown_path": "/storage_local/kwang/repos/ChordEdit/.pipeline/literature/multiview-consistent-editing/papers/2402-00864v1-2024-vica-nerf-view-consistency-aware-3d-editing-of-neural-radiance/ocr/paper/doc_0.md",
+      "markdown_image_paths": [],
+      "output_image_paths": []
+    }
+  ]
+}

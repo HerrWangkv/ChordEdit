@@ -1,0 +1,108 @@
+{
+  "master": {
+    "tasks": [
+      {
+        "id": 1,
+        "title": "Code Survey and Technical Repository Scan",
+        "description": "Scan local baseline files, find key edit vectors (u_hat in pipeline_chord.py), and write the model_survey report.",
+        "status": "done",
+        "stage": "experiment",
+        "priority": "high",
+        "dependencies": [],
+        "taskType": "exploration",
+        "inputsNeeded": [
+          "sections.ideation.research_goal"
+        ],
+        "suggestedSkills": [
+          "inno-code-survey"
+        ],
+        "sourceBlueprintId": "experiment_code_survey",
+        "nextActionPrompt": "Task: Code Survey and Technical Repository Scan\nStage: experiment\nSuggested skills: inno-code-survey\nPlease scan local files (especially pipeline_chord.py) to locate key variables for displacement fields and design the integration of multiview consistency matching.",
+        "createdAt": "2026-06-29T13:10:00Z",
+        "updatedAt": "2026-06-29T13:30:00Z"
+      },
+      {
+        "id": 2,
+        "title": "Run Baseline and Feasibility ChordEdit on Multiview Data",
+        "description": "Prepare sample multi-view images (e.g. bear scene) and run baseline single-step ChordEdit and coupled CorrChord to observe drift and consistency.",
+        "status": "done",
+        "stage": "experiment",
+        "priority": "medium",
+        "dependencies": [
+          1
+        ],
+        "taskType": "implementation",
+        "inputsNeeded": [],
+        "suggestedSkills": [
+          "inno-experiment-dev"
+        ],
+        "sourceBlueprintId": "experiment_run_baseline",
+        "nextActionPrompt": "Task: Run Baseline ChordEdit on Multiview Data\nStage: experiment\nSuggested skills: inno-experiment-dev\nEstablish a baseline by running the existing pipeline_chord.py independently on all views of a multi-view scene.",
+        "createdAt": "2026-06-29T13:10:00Z",
+        "updatedAt": "2026-06-29T13:30:00Z"
+      },
+      {
+        "id": 3,
+        "title": "Implement CorrChord (Correspondence-Coupled One-Step Transport)",
+        "description": "Formalize the CorrChord pipeline in pipeline_chord.py. Integrate matching/flow, support arbitrary multi-view inputs (>2 views), and handle occlusion-weighted averaging.",
+        "status": "done",
+        "stage": "experiment",
+        "priority": "high",
+        "dependencies": [
+          1,
+          2
+        ],
+        "taskType": "implementation",
+        "inputsNeeded": [],
+        "suggestedSkills": [
+          "inno-experiment-dev"
+        ],
+        "sourceBlueprintId": "experiment_impl_corrchord",
+        "nextActionPrompt": "Task: Implement CorrChord\nStage: experiment\nSuggested skills: inno-experiment-dev\nWrite and inject the correspondence-coupled transport field average/projection into pipeline_chord.py.",
+        "createdAt": "2026-06-29T13:10:00Z",
+        "updatedAt": "2026-06-29T13:32:00Z"
+      },
+      {
+        "id": 4,
+        "title": "Implement VGGT-guided Inference Refinement",
+        "description": "Integrate the VGGT model for 3D consistency validation and implement inference-time optimization/guidance on u_hat.",
+        "status": "done",
+        "stage": "experiment",
+        "priority": "medium",
+        "dependencies": [
+          3
+        ],
+        "taskType": "implementation",
+        "inputsNeeded": [],
+        "suggestedSkills": [
+          "inno-experiment-dev"
+        ],
+        "sourceBlueprintId": "experiment_impl_vggt",
+        "nextActionPrompt": "Task: Implement VGGT Guidance\nStage: experiment\nSuggested skills: inno-experiment-dev\nLoad VGGT weights and add loss backpropagation to update the step's latent transport displacement.",
+        "createdAt": "2026-06-29T13:10:00Z",
+        "updatedAt": "2026-06-29T13:37:00Z"
+      },
+      {
+        "id": 5,
+        "title": "Evaluate Multiview Consistency and Edit Quality",
+        "description": "Perform evaluation over test scenes using metrics such as reprojection error, LPIPS consistency, and user study scores.",
+        "status": "done",
+        "stage": "experiment",
+        "priority": "high",
+        "dependencies": [
+          3,
+          4
+        ],
+        "taskType": "analysis",
+        "inputsNeeded": [],
+        "suggestedSkills": [
+          "inno-experiment-analysis"
+        ],
+        "sourceBlueprintId": "experiment_eval",
+        "nextActionPrompt": "Task: Evaluate Consistency\nStage: experiment\nSuggested skills: inno-experiment-analysis\nRun the test script to measure quantitative consistency improvement and visualize side-by-side results.",
+        "createdAt": "2026-06-29T13:10:00Z",
+        "updatedAt": "2026-06-29T13:48:00Z"
+      }
+    ]
+  }
+}

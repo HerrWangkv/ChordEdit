@@ -1,0 +1,23 @@
+{
+  "source": "arxiv",
+  "title": "Instruct-NeRF2NeRF: Editing 3D Scenes with Instructions",
+  "authors": [
+    "Ayaan Haque",
+    "Matthew Tancik",
+    "Alexei A. Efros",
+    "Aleksander Holynski",
+    "Angjoo Kanazawa"
+  ],
+  "abstract": "We propose a method for editing NeRF scenes with text-instructions. Given a NeRF of a scene and the collection of images used to reconstruct it, our method uses an image-conditioned diffusion model (InstructPix2Pix) to iteratively edit the input images while optimizing the underlying scene, resulting in an optimized 3D scene that respects the edit instruction. We demonstrate that our proposed method is able to edit large-scale, real-world scenes, and is able to accomplish more realistic, targeted edits than prior work.",
+  "year": 2023,
+  "published": "2023-03-22T17:57:57Z",
+  "landing_page": "https://arxiv.org/abs/2303.12789v2",
+  "pdf_url": "https://arxiv.org/pdf/2303.12789v2.pdf",
+  "doi": null,
+  "arxiv_id": "2303.12789v2",
+  "venue": "arXiv",
+  "rank": 1,
+  "paper_slug": "2303-12789v2-2023-instruct-nerf2nerf-editing-3d-scenes-with-instructions",
+  "local_pdf_path": "/storage_local/kwang/repos/ChordEdit/.pipeline/literature/multiview-consistent-editing/papers/2303-12789v2-2023-instruct-nerf2nerf-editing-3d-scenes-with-instructions/paper.pdf",
+  "pdf_status": "downloaded"
+}

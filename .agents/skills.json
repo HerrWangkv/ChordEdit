@@ -1,0 +1,7 @@
+{
+  "entries": [
+    { "path": "skills" },
+    { "path": ".claude/skills" },
+    { "path": "../.claude/skills" }
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "source": "arxiv",
+  "title": "Video-P2P: Video Editing with Cross-attention Control",
+  "authors": [
+    "Shaoteng Liu",
+    "Yuechen Zhang",
+    "Wenbo Li",
+    "Zhe Lin",
+    "Jiaya Jia"
+  ],
+  "abstract": "This paper presents Video-P2P, a novel framework for real-world video editing with cross-attention control. While attention control has proven effective for image editing with pre-trained image generation models, there are currently no large-scale video generation models publicly available. Video-P2P addresses this limitation by adapting an image generation diffusion model to complete various video editing tasks. Specifically, we propose to first tune a Text-to-Set (T2S) model to complete an approximate inversion and then optimize a shared unconditional embedding to achieve accurate video inversion with a small memory cost. For attention control, we introduce a novel decoupled-guidance strategy, which uses different guidance strategies for the source and target prompts. The optimized unconditional embedding for the source prompt improves reconstruction ability, while an initialized unconditional embedding for the target prompt enhances editability. Incorporating the attention maps of these two branches enables detailed editing. These technical designs enable various text-driven editing applications, including word swap, prompt refinement, and attention re-weighting. Video-P2P works well on real-world videos for generating new characters while optimally preserving their original poses and scenes. It significantly outperforms previous approaches.",
+  "year": 2023,
+  "published": "2023-03-08T17:53:49Z",
+  "landing_page": "https://arxiv.org/abs/2303.04761v1",
+  "pdf_url": "https://arxiv.org/pdf/2303.04761v1.pdf",
+  "doi": null,
+  "arxiv_id": "2303.04761v1",
+  "venue": "arXiv",
+  "rank": 8,
+  "paper_slug": "2303-04761v1-2023-video-p2p-video-editing-with-cross-attention-control",
+  "local_pdf_path": "/storage_local/kwang/repos/ChordEdit/.pipeline/literature/multiview-consistent-editing/papers/2303-04761v1-2023-video-p2p-video-editing-with-cross-attention-control/paper.pdf",
+  "pdf_status": "downloaded"
+}

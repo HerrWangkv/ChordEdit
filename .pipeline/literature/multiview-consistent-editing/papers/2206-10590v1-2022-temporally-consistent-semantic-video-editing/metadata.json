@@ -1,0 +1,21 @@
+{
+  "source": "arxiv",
+  "title": "Temporally Consistent Semantic Video Editing",
+  "authors": [
+    "Yiran Xu",
+    "Badour AlBahar",
+    "Jia-Bin Huang"
+  ],
+  "abstract": "Generative adversarial networks (GANs) have demonstrated impressive image generation quality and semantic editing capability of real images, e.g., changing object classes, modifying attributes, or transferring styles. However, applying these GAN-based editing to a video independently for each frame inevitably results in temporal flickering artifacts. We present a simple yet effective method to facilitate temporally coherent video editing. Our core idea is to minimize the temporal photometric inconsistency by optimizing both the latent code and the pre-trained generator. We evaluate the quality of our editing on different domains and GAN inversion techniques and show favorable results against the baselines.",
+  "year": 2022,
+  "published": "2022-06-21T17:59:59Z",
+  "landing_page": "https://arxiv.org/abs/2206.10590v1",
+  "pdf_url": "https://arxiv.org/pdf/2206.10590v1.pdf",
+  "doi": null,
+  "arxiv_id": "2206.10590v1",
+  "venue": "arXiv",
+  "rank": 10,
+  "paper_slug": "2206-10590v1-2022-temporally-consistent-semantic-video-editing",
+  "local_pdf_path": "/storage_local/kwang/repos/ChordEdit/.pipeline/literature/multiview-consistent-editing/papers/2206-10590v1-2022-temporally-consistent-semantic-video-editing/paper.pdf",
+  "pdf_status": "downloaded"
+}

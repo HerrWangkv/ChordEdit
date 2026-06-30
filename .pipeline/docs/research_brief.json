@@ -1,0 +1,115 @@
+{
+  "schemaVersion": "1.1",
+  "templateId": "agent-generated",
+  "meta": {
+    "title": "Multi-View Consistent Image Editing built on ChordEdit",
+    "lead_author": "",
+    "target_venue": "",
+    "date": "2026-06-29"
+  },
+  "sections": {
+    "survey": {
+      "literature_scope": "Multi-view consistent image/scene editing, training-free 3D consistency, and video editing baselines.",
+      "key_references": [
+        "ChordEdit (arXiv:2602.19083)",
+        "RL3DEdit (arXiv:2603.03143)",
+        "Correspondence Guidance (arXiv:2511.22228)"
+      ],
+      "synthesis_summary": "Existing multi-view consistency methods (except RL3DEdit) rely heavily on multi-step denoising trajectories, making them slow and incompatible with ChordEdit's single-step low-energy transport. RL3DEdit achieves fast editing but requires expensive RL fine-tuning and suffers from detail collapse (reward hacking). There is a clear gap for a true single-step, training-free, multi-view consistent editing method.",
+      "open_gaps": [
+        "Adapting consistency guidance from multi-step denoising to single-step transport fields",
+        "Developing training-free 3D consistency refinement for one-step diffusion models",
+        "Formulating quantitative evaluation metrics for single-step multi-view editing"
+      ]
+    },
+    "ideation": {
+      "research_goal": "Extend ChordEdit's single-step editing to multi-view consistency using correspondence coupling and training-free geometric guidance.",
+      "problem_framing": "How to enforce consistency across multiple viewpoints when editing an image in a single step, without denoising trajectories or fine-tuning the model.",
+      "evidence_plan": "Evaluate on multi-view datasets (e.g. Mip-NeRF360, Instruct-NeRF2NeRF scenes) and measure view consistency (reprojection error, matching scores) and edit quality (CLIP-similarity, LPIPS to source).",
+      "success_criteria": [
+        "View consistency significantly higher than independent single-view editing",
+        "Maintains single-step inference speed (no multi-step trajectory unrolling)",
+        "Zero training/fine-tuning required"
+      ]
+    },
+    "experiment": {
+      "hypothesis_or_validation_goal": "Correspondence coupling on the estimated transport velocity u_hat plus inference-time VGGT geometric guidance will ensure 3D consistent edits in a single step.",
+      "dataset_or_data_source": "Mip-NeRF360 / Instruct-NeRF2NeRF multiview image datasets",
+      "method_or_protocol": "1. Extract matches/optical flow across views; 2. Projects u_hat edits to align with correspondence constraints; 3. Use VGGT gradients to refine u_hat at inference time.",
+      "evaluation_plan": "Measure LPIPS consistency, reprojection error using known camera poses, and CLIP edit alignment."
+    },
+    "publication": {
+      "paper_outline": "1. Introduction\n2. Related Work\n3. Method (CorrChord)\n4. Experiments\n5. Conclusion",
+      "figures_tables_plan": "",
+      "artifact_plan": "",
+      "submission_checklist": []
+    },
+    "promotion": {
+      "slide_outline": "",
+      "deck_style": "",
+      "tts_config": "",
+      "video_assembly_plan": "",
+      "homepage_plan": ""
+    }
+  },
+  "pipeline": {
+    "version": "1.1",
+    "mode": "plan",
+    "startStage": "experiment",
+    "stages": {
+      "experiment": {
+        "required_elements": [
+          "sections.experiment.hypothesis_or_validation_goal",
+          "sections.experiment.method_or_protocol",
+          "sections.experiment.evaluation_plan"
+        ],
+        "optional_elements": [
+          "sections.experiment.dataset_or_data_source"
+        ],
+        "quality_gate": [
+          "Multi-view editing runs in single-step (no denoising trajectory loop)",
+          "Consistency metrics (reprojection, LPIPS) outperform independent baseline",
+          "Zero training or fine-tuning is required"
+        ],
+        "task_blueprints": [
+          {
+            "id": "experiment_code_survey",
+            "title": "Code Survey and Technical Repository Scan",
+            "description": "Scan local baseline files, find key edit vectors (u_hat in pipeline_chord.py), and write the model_survey report.",
+            "taskType": "exploration",
+            "recommended_skills": ["inno-code-survey"]
+          },
+          {
+            "id": "experiment_run_baseline",
+            "title": "Run Baseline ChordEdit on Multiview Data",
+            "description": "Prepare sample multi-view images and run baseline single-step ChordEdit to observe drift.",
+            "taskType": "implementation",
+            "recommended_skills": ["inno-experiment-dev"]
+          },
+          {
+            "id": "experiment_impl_corrchord",
+            "title": "Implement CorrChord (Correspondence-Coupled One-Step Transport)",
+            "description": "Extract matches/optical flow across views and design an alignment projection to update the single-step transport fields in pipeline_chord.py.",
+            "taskType": "implementation",
+            "recommended_skills": ["inno-experiment-dev"]
+          },
+          {
+            "id": "experiment_impl_vggt",
+            "title": "Implement VGGT-guided Inference Refinement",
+            "description": "Integrate the VGGT model for 3D consistency validation and implement inference-time optimization/guidance on u_hat.",
+            "taskType": "implementation",
+            "recommended_skills": ["inno-experiment-dev"]
+          },
+          {
+            "id": "experiment_eval",
+            "title": "Evaluate Multiview Consistency and Edit Quality",
+            "description": "Perform evaluation over test scenes using metrics such as reprojection error, LPIPS consistency, and user study scores.",
+            "taskType": "analysis",
+            "recommended_skills": ["inno-experiment-analysis"]
+          }
+        ],
+        "recommended_skills": ["inno-code-survey", "inno-experiment-dev", "inno-experiment-analysis"]
+      }
+    }
+  }
+}

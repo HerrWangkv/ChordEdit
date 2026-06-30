@@ -1,0 +1,22 @@
+{
+  "source": "arxiv",
+  "title": "FlowEdit: Inversion-Free Text-Based Editing Using Pre-Trained Flow Models",
+  "authors": [
+    "Vladimir Kulikov",
+    "Matan Kleiner",
+    "Inbar Huberman-Spiegelglas",
+    "Tomer Michaeli"
+  ],
+  "abstract": "Editing real images using a pre-trained text-to-image (T2I) diffusion/flow model often involves inverting the image into its corresponding noise map. However, inversion by itself is typically insufficient for obtaining satisfactory results, and therefore many methods additionally intervene in the sampling process. Such methods achieve improved results but are not seamlessly transferable between model architectures. Here, we introduce FlowEdit, a text-based editing method for pre-trained T2I flow models, which is inversion-free, optimization-free and model agnostic. Our method constructs an ODE that directly maps between the source and target distributions (corresponding to the source and target text prompts) and achieves a lower transport cost than the inversion approach. This leads to state-of-the-art results, as we illustrate with Stable Diffusion 3 and FLUX. Code and examples are available on the project's webpage.",
+  "year": 2024,
+  "published": "2024-12-11T18:50:29Z",
+  "landing_page": "https://arxiv.org/abs/2412.08629v2",
+  "pdf_url": "https://arxiv.org/pdf/2412.08629v2.pdf",
+  "doi": null,
+  "arxiv_id": "2412.08629v2",
+  "venue": "arXiv",
+  "rank": 3,
+  "paper_slug": "2412-08629v2-2024-flowedit-inversion-free-text-based-editing-using-pre-trained-f",
+  "local_pdf_path": "/storage_local/kwang/repos/ChordEdit/.pipeline/literature/multiview-consistent-editing/papers/2412-08629v2-2024-flowedit-inversion-free-text-based-editing-using-pre-trained-f/paper.pdf",
+  "pdf_status": "downloaded"
+}

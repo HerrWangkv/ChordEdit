@@ -1,0 +1,25 @@
+{
+  "source": "arxiv",
+  "title": "GaussCtrl: Multi-View Consistent Text-Driven 3D Gaussian Splatting Editing",
+  "authors": [
+    "Jing Wu",
+    "Jia-Wang Bian",
+    "Xinghui Li",
+    "Guangrun Wang",
+    "Ian Reid",
+    "Philip Torr",
+    "Victor Adrian Prisacariu"
+  ],
+  "abstract": "We propose GaussCtrl, a text-driven method to edit a 3D scene reconstructed by the 3D Gaussian Splatting (3DGS).\n  Our method first renders a collection of images by using the 3DGS and edits them by using a pre-trained 2D diffusion model (ControlNet) based on the input prompt, which is then used to optimise the 3D model.\n  Our key contribution is multi-view consistent editing, which enables editing all images together instead of iteratively editing one image while updating the 3D model as in previous works.\n  It leads to faster editing as well as higher visual quality.\n  This is achieved by the two terms:\n  (a) depth-conditioned editing that enforces geometric consistency across multi-view images by leveraging naturally consistent depth maps.\n  (b) attention-based latent code alignment that unifies the appearance of edited images by conditioning their editing to several reference views through self and cross-view attention between images' latent representations.\n  Experiments demonstrate that our method achieves faster editing and better visual results than previous state-of-the-art methods.",
+  "year": 2024,
+  "published": "2024-03-13T17:35:28Z",
+  "landing_page": "https://arxiv.org/abs/2403.08733v4",
+  "pdf_url": "https://arxiv.org/pdf/2403.08733v4.pdf",
+  "doi": null,
+  "arxiv_id": "2403.08733v4",
+  "venue": "arXiv",
+  "rank": 8,
+  "paper_slug": "2403-08733v4-2024-gaussctrl-multi-view-consistent-text-driven-3d-gaussian-splatt",
+  "local_pdf_path": "/storage_local/kwang/repos/ChordEdit/.pipeline/literature/multiview-consistent-editing/papers/2403-08733v4-2024-gaussctrl-multi-view-consistent-text-driven-3d-gaussian-splatt/paper.pdf",
+  "pdf_status": "downloaded"
+}

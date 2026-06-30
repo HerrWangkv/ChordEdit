@@ -1,0 +1,21 @@
+{
+  "source": "arxiv",
+  "title": "RealCraft: Attention Control as A Tool for Zero-Shot Consistent Video Editing",
+  "authors": [
+    "Shutong Jin",
+    "Ruiyu Wang",
+    "Florian T. Pokorny"
+  ],
+  "abstract": "Even though large-scale text-to-image generative models show promising performance in synthesizing high-quality images, applying these models directly to image editing remains a significant challenge. This challenge is further amplified in video editing due to the additional dimension of time. This is especially the case for editing real-world videos as it necessitates maintaining a stable structural layout across frames while executing localized edits without disrupting the existing content. In this paper, we propose RealCraft, an attention-control-based method for zero-shot real-world video editing. By swapping cross-attention for new feature injection and relaxing spatial-temporal attention of the editing object, we achieve localized shape-wise edit along with enhanced temporal consistency. Our model directly uses Stable Diffusion and operates without the need for additional information. We showcase the proposed zero-shot attention-control-based method across a range of videos, demonstrating shape-wise, time-consistent and parameter-free editing in videos of up to 64 frames.",
+  "year": 2023,
+  "published": "2023-12-19T22:33:42Z",
+  "landing_page": "https://arxiv.org/abs/2312.12635v4",
+  "pdf_url": "https://arxiv.org/pdf/2312.12635v4.pdf",
+  "doi": null,
+  "arxiv_id": "2312.12635v4",
+  "venue": "arXiv",
+  "rank": 9,
+  "paper_slug": "2312-12635v4-2023-realcraft-attention-control-as-a-tool-for-zero-shot-consistent",
+  "local_pdf_path": "/storage_local/kwang/repos/ChordEdit/.pipeline/literature/multiview-consistent-editing/papers/2312-12635v4-2023-realcraft-attention-control-as-a-tool-for-zero-shot-consistent/paper.pdf",
+  "pdf_status": "downloaded"
+}

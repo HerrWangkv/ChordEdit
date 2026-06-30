@@ -1,2 +1,18 @@
 .DS_Store
 .vscode/
+.claude/
+data/
+weights/
+__pycache__/
+
+# Literature PDFs are large and reproducible via the download script; keep only OCR markdown/metadata.
+.pipeline/literature/**/*.pdf
+
+# Hugging Face model cache (VGGT/sd-turbo weights) — large, reproducible via download.
+.hf_cache/
+
+# Experiment outputs — regenerable via experiments/ scripts and compare.py.
+results/
+
+# Stale stdout logs.
+*.log

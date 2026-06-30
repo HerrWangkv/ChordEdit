@@ -1,0 +1,22 @@
+{
+  "source": "arxiv",
+  "title": "Automated Prompt Generation for Creative and Counterfactual Text-to-image Synthesis",
+  "authors": [
+    "Aleksa Jelaca",
+    "Ying Jiao",
+    "Chang Tian",
+    "Marie-Francine Moens"
+  ],
+  "abstract": "Text-to-image generation has advanced rapidly with large-scale multimodal training, yet fine-grained controllability remains a critical challenge. Counterfactual controllability, defined as the capacity to deliberately generate images that contradict common-sense patterns, remains a major challenge but plays a crucial role in enabling creativity and exploratory applications. In this work, we address this gap with a focus on counterfactual size (e.g., generating a tiny walrus beside a giant button) and propose an automatic prompt engineering framework that adapts base prompts into revised prompts for counterfactual images. The framework comprises three components: an image evaluator that guides dataset construction by identifying successful image generations, a supervised prompt rewriter that produces revised prompts, and a DPO-trained ranker that selects the optimal revised prompt. We construct the first counterfactual size text-image dataset and enhance the image evaluator by extending Grounded SAM with refinements, achieving a 114 percent improvement over its backbone. Experiments demonstrate that our method outperforms state-of-the-art baselines and ChatGPT-4o, establishing a foundation for future research on counterfactual controllability.",
+  "year": 2025,
+  "published": "2025-09-23T07:22:31Z",
+  "landing_page": "https://arxiv.org/abs/2509.21375v1",
+  "pdf_url": "https://arxiv.org/pdf/2509.21375v1.pdf",
+  "doi": null,
+  "arxiv_id": "2509.21375v1",
+  "venue": "arXiv",
+  "rank": 5,
+  "paper_slug": "2509-21375v1-2025-automated-prompt-generation-for-creative-and-counterfactual-te",
+  "local_pdf_path": "/storage_local/kwang/repos/ChordEdit/.pipeline/literature/multiview-consistent-editing/papers/2509-21375v1-2025-automated-prompt-generation-for-creative-and-counterfactual-te/paper.pdf",
+  "pdf_status": "downloaded"
+}

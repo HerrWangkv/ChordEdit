@@ -1,0 +1,24 @@
+{
+  "source": "arxiv",
+  "title": "Training-free image inversion for one-step diffusion models",
+  "authors": [
+    "Tao Wu",
+    "Senmao Li",
+    "Yaxing Wang",
+    "Shiqi Yang",
+    "Kai Wang",
+    "Joost van de Weijer"
+  ],
+  "abstract": "In this work, we introduce a novel training-free inversion (TFinv) framework for one-step diffusion models,addressing key challenges in real image inversion and editing. We first identify two critical factors hamperingreal-image inversion and editing: (1) Initial Latent Editability, which is related to the distance between theinitial noise and the ideal Gaussian distribution, and (2) Caption Gap, which means the alignment betweentext captions and image representations. Both factors influence inversion efficiency and the editability ofone-step diffusion models. Then, we propose two novel techniques: iterative noise alignment (iterNA), whichminimizes the distribution gap to align with the normal Gaussian distribution, and suffix learning (suffL),which enhances text-to-image caption alignment by introducing learned suffix prompt tokens. These techniquesenable precise inversion of input images into their initial noise representations and facilitate image editing.Furthermore, we propose a mask-based editing technique for localized edits while preserving backgroundintegrity. Comprehensive experiments on the PIE-Bench dataset validate that our method TFinv not onlyachieves state-of-the-art performance in one-step diffusion editing, but also significantly outperforms existingmultistep approaches in efficiency. The code is available at https://github.com/tttao-uwu/TFinv.git.",
+  "year": 2026,
+  "published": "2026-05-31T18:10:23Z",
+  "landing_page": "https://arxiv.org/abs/2606.01380v1",
+  "pdf_url": "https://arxiv.org/pdf/2606.01380v1.pdf",
+  "doi": "10.1016/j.patcog.2026.114063",
+  "arxiv_id": "2606.01380v1",
+  "venue": "arXiv",
+  "rank": 10,
+  "paper_slug": "2606-01380v1-2026-training-free-image-inversion-for-one-step-diffusion-models",
+  "local_pdf_path": "/storage_local/kwang/repos/ChordEdit/.pipeline/literature/multiview-consistent-editing/papers/2606-01380v1-2026-training-free-image-inversion-for-one-step-diffusion-models/paper.pdf",
+  "pdf_status": "downloaded"
+}

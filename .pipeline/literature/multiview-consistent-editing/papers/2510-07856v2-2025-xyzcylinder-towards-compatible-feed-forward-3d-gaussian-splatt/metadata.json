@@ -1,0 +1,25 @@
+{
+  "source": "arxiv",
+  "title": "XYZCylinder: Towards Compatible Feed-Forward 3D Gaussian Splatting for Driving Scenes via Unified Cylinder Lifting Method",
+  "authors": [
+    "Haochen Yu",
+    "Qiankun Liu",
+    "Hongyuan Liu",
+    "Jianfei Jiang",
+    "Juntao Lyu",
+    "Jiansheng Chen",
+    "Huimin Ma"
+  ],
+  "abstract": "Feed-forward paradigms for 3D reconstruction have become a focus of recent research, which learn implicit, fixed view transformations to generate a single scene representation. However, their application to complex driving scenes reveals significant limitations. Two core challenges are responsible for this performance gap. First, the reliance on a fixed view transformation hinders compatibility to varying camera configurations. Second, the inherent difficulty of learning complex driving scenes from sparse 360° views with minimal overlap compromises the final reconstruction fidelity. To handle these difficulties, we introduce XYZCylinder, a novel method built upon a unified cylinder lifting method that integrates camera modeling and feature lifting. To tackle the compatibility problem, we design a Unified Cylinder Camera Modeling (UCCM) strategy. This strategy explicitly models projection parameters to unify diverse camera setups, thus bypassing the need for learning viewpoint-dependent correspondences. To improve the reconstruction accuracy, we propose a hybrid representation with several dedicated modules based on newly designed Cylinder Plane Feature Group (CPFG) to lift 2D image features to 3D space. Extensive evaluations confirm that XYZCylinder not only achieves state-of-the-art performance under different evaluation settings but also demonstrates remarkable compatibility in entirely new scenes with different camera settings in a zero-shot manner. Project page: \\href{https://yuyuyu223.github.io/XYZCYlinder-projectpage/}{here}",
+  "year": 2025,
+  "published": "2025-10-09T06:58:03Z",
+  "landing_page": "https://arxiv.org/abs/2510.07856v2",
+  "pdf_url": "https://arxiv.org/pdf/2510.07856v2.pdf",
+  "doi": null,
+  "arxiv_id": "2510.07856v2",
+  "venue": "arXiv",
+  "rank": 3,
+  "paper_slug": "2510-07856v2-2025-xyzcylinder-towards-compatible-feed-forward-3d-gaussian-splatt",
+  "local_pdf_path": "/storage_local/kwang/repos/ChordEdit/.pipeline/literature/multiview-consistent-editing/papers/2510-07856v2-2025-xyzcylinder-towards-compatible-feed-forward-3d-gaussian-splatt/paper.pdf",
+  "pdf_status": "downloaded"
+}

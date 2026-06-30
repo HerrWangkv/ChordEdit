@@ -1,0 +1,25 @@
+{
+  "source": "arxiv",
+  "title": "DATENeRF: Depth-Aware Text-based Editing of NeRFs",
+  "authors": [
+    "Sara Rojas",
+    "Julien Philip",
+    "Kai Zhang",
+    "Sai Bi",
+    "Fujun Luan",
+    "Bernard Ghanem",
+    "Kalyan Sunkavall"
+  ],
+  "abstract": "Recent advancements in diffusion models have shown remarkable proficiency in editing 2D images based on text prompts. However, extending these techniques to edit scenes in Neural Radiance Fields (NeRF) is complex, as editing individual 2D frames can result in inconsistencies across multiple views. Our crucial insight is that a NeRF scene's geometry can serve as a bridge to integrate these 2D edits. Utilizing this geometry, we employ a depth-conditioned ControlNet to enhance the coherence of each 2D image modification. Moreover, we introduce an inpainting approach that leverages the depth information of NeRF scenes to distribute 2D edits across different images, ensuring robustness against errors and resampling challenges. Our results reveal that this methodology achieves more consistent, lifelike, and detailed edits than existing leading methods for text-driven NeRF scene editing.",
+  "year": 2024,
+  "published": "2024-04-06T06:48:16Z",
+  "landing_page": "https://arxiv.org/abs/2404.04526v2",
+  "pdf_url": "https://arxiv.org/pdf/2404.04526v2.pdf",
+  "doi": null,
+  "arxiv_id": "2404.04526v2",
+  "venue": "arXiv",
+  "rank": 3,
+  "paper_slug": "2404-04526v2-2024-datenerf-depth-aware-text-based-editing-of-nerfs",
+  "local_pdf_path": "/storage_local/kwang/repos/ChordEdit/.pipeline/literature/multiview-consistent-editing/papers/2404-04526v2-2024-datenerf-depth-aware-text-based-editing-of-nerfs/paper.pdf",
+  "pdf_status": "downloaded"
+}
