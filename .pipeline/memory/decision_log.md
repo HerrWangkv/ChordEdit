@@ -1,5 +1,74 @@
 # Decision Log
 
+## 2026-06-30 — 暂定 wls_blue 为最佳工作点（用户拍板）
+
+**决策**：穷尽"更聪明的耦合/加权/门控"（5 路负结果）后，用户**暂定 `wls_blue` 为当前最佳方法/deliverable**。
+**理由**：在所有**视觉可一致**(Ph≲0.09)的操作点里，wls_blue 保真度最高——
+- wls_blue = xview(锁mode) + WLS 逆方差+源重投影偏置门 加权的 warp 投影(γ=50, CG@30)。bear 0.088/**0.157**/0.958。
+- 同档对比启发式 conf-gate `combo_xview_p1`(0.085/**0.124**/0.954)：**同等一致性下 CLIP +27%**（§6 权重在一致性可行角落真赚到）。
+- IRLS(0.124/0.219)、attnLap(0.126/0.182) 等更高 CLIP 的点全部掉进 Ph~0.12 的**视觉不一致区**(用户判"非常不一致")，不计入。
+**性质**："暂时"——是当前 checkpoint 的最佳，不排除后续 few-step / 重定位 deliverable。**后续候选**：(a) wls_blue 多场景(face/fangzhou/person)验证作 deliverable 固化；(b) few-step 放松单步；(c) 转写作(wls_blue 为方法、5 路负结果地图+ceiling A 为骨架)。
+
+## 2026-06-30 — Attention-Laplacian（无偏耦合）推导 + 实现 + bear λ×分辨率扫描（P2 成立、P1 不成立、不胜 warp）
+
+**动机**：今日两负结果（WLS 加权、auto-γ★）共同指向「杠杆不在 warp/加权，在注意力锁 mode」。提出把 [[wls_derivation]] 里有偏的 **warp 拉普拉斯**换成**注意力亲和图拉普拉斯**：约束 = "每视角自注意力编辑 ≈ 全 KV 池 cross-attention 编辑"，亲和度 $A$ 在**目标域**对应（grizzly↔grizzly）→ 对改形前景**无源-warp 偏置**。
+
+**新文档 `attention_laplacian_derivation.md`**：$\Phi=\sum_m a\|u^{(m)}-c^{(m)}\|^2+\lambda U^\top L_A U$，$L_A=D-\tfrac12(A+A^\top)$（二次型**自动对称**，无需 warp 的显式伴随）；SPD ⇒ 同一 symmetric-CG。命脉：注意力对 $u$ 非线性 → **冻结 $A$**（从噪声态抽一次）再线性作用；矩阵-free matvec=把 $u$ 当 value 重聚合一次。**关键认知 (§7)：one-shot xview = 解 $H U=ac$ 的第一次 Jacobi 迭代**。
+
+**实现（compare.py）**：`_capture_affinity`（显式 softmax$(QK^T)$，多头/多层/cond-group 平均，低分辨率层）、`_Lattn`（Down$^\top L_{lr}$Down，avgpool 到 attn 分辨率）、`_cg_attn`、`--attn-lap` + `--cap-tokens`/`--lams` 扫描。修两 bug：capture guard `B==n_views`→`B%n_views==0`（CFG/window 使 B=G·Mv）、`cap_tokens` 未传入 xstate。
+
+**bear λ×分辨率扫描结果**（floor 0.0894；Ph↓/CLIP↑/ModeCons↑）：
+- baseline 0.167/0.236/0.938；oneshot_xview_r16 0.172/0.223/0.943；oneshot_xview_**r32 0.169/0.226/0.962（最高 ModeCons）**。
+- attnLap_r16_*：Ph 不降反升（0.17→0.19）——**16×16 锁不了几何**。
+- attnLap_**r32_lam20 = 0.1256/0.182/0.924（Ph 最佳，~25% 逼 floor）**；lam50 0.142/0.126/0.929。
+- **(P2 ✅ 成立但分辨率门控)**：32×32 注意力**能锁几何**（Ph 0.167→0.126），16×16 不能 → **finer attention 层带几何对应**，**证伪"attention 只锁 mode"**。
+- **(P1 ❌ 不成立)**：解不胜 one-shot——oneshot_r32 ModeCons 最高(0.962)；**解是把 mode 换成几何**（ModeCons 掉到 ~0.92 换 Ph 降）。
+- **vs warp（不 dominate）**：attnLap_r32_lam20(0.126/0.182/0.924) 对 wls_blue(0.088/0.157/0.958)——warp 赢 Ph+ModeCons，attention 赢 **CLIP(0.182 vs 0.157/0.124)**。
+
+**开放的决定性问题（待用户视觉判读）**：warp 靠**石化**(CLIP 0.124)换低 Ph；attention 锁几何**保住更高 CLIP(0.18)** → attention 是否**几何一致而不石化**（=推导核心承诺）。**这是肉眼判据，指标判不了**（用户选先 sync，再做 attention-vs-warp 直接对照图）。
+
+**收口认知（初稿，已被下方 Exp A/C 推翻一半）**：曾以为有**两个可用耦合算子** = warp + attention。
+
+### 后续：Experiment A（加大 λ）+ Experiment C（等保真视觉判读）→ Attention-Laplacian = 净负结果
+- **Exp A（bear，32×32，lam50/100）**：lam20→50→100 Ph=0.126→0.142→**0.132（卡 ~0.13 不降）**，CLIP 0.182→0.126→**0.114（和 warp 一样石化）**。⇒ 加大 λ **不能**逼近 warp Ph 0.085，只是同样石化 → **差距是结构性的**：attention 耦语义对应、Ph 是 warp 重投影指标(不同算子)；avgpool 32×32 压不到全分辨率几何。
+- **Exp C（等保真视觉对照，用户判读）**：**attnLap_r32_lam20 最后一行"完全不一致，真实度只一点提升"**。⇒ Ph0.126/ModeCons0.924 **误导**——**解 attention-Laplacian 视觉上根本不一致**。
+- **关键解释（可发表）**：**one-shot xview 锁 mode（ModeCons 0.962、视觉锁住）；解 attention-Laplacian 反而破坏一致性**——冻结亲和度 $A$ 弥散/语义错配，**硬解到"对错误对应的一致"=放大错配→伪影**。attention 是好的 one-shot nudge、坏的 Laplacian-solve 算子（对偶 §6：$A$ 有自身偏置，solve 放大它）。
+- **结论：Attention-Laplacian = 第 4 个收敛负结果**。四路独立撞同一墙(ceiling A)：①场级5(源-warp错配)②WLS加权(out-weight不掉偏置)③auto-γ★(mode方差主导)④attention-Laplacian-solve(弥散A,solve放大错配)。**任何有原则耦合要么石化(warp)、要么锁不住几何一致(attention)**。
+- **决策：转写作**。理论腿已厚（WLS 统一框架+Prop1/2 + 两耦合算子皆负 + 四路负结果地图 + ModeCons 双轴 + ceiling A）。可选 Exp B（量化 A vs 几何 W 不吻合）作负结果一图佐证。**唯一有效一致性机制仍是 one-shot cross-view attention(锁 mode)；改形前景几何一致无 training-free 解(ceiling A)**。
+
+### 后续：IRLS（用编辑后残差重建偏置门，从 wls_blue 吸取经验）= 第 5 个收敛负结果，但精确钉死了 frontier
+- 实现 `_wls_weights_from_field` + `run_irls`（compare.py `--irls`）：把 wls_blue 偏置门从**源 latent 残差**换成**当前编辑场的跨视角残差**，Welsch 鲁棒核迭代重加权(IRLS)。
+- bear（floor 0.0894）：baseline_chord 0.169/0.223/0.951；wls_blue_srcgate 0.088/0.156/0.958；**irls_x3_tau2 0.124/0.219/0.953**。指标上 IRLS=目前最好"保真-保持"点（Pareto 支配 baseline：Ph 0.169→0.124 而 CLIP 几乎不掉；全面 dominate attnLap）。
+- **用户视觉判读："还是非常不一致"**。⇒ Ph~0.12 视觉就是不一致，无论机制。偏置门只是靠少耦合换保真→各视角可见发散。
+- **关键定量结论（frontier 钉死）**：**视觉一致需 Ph ≲ 0.09(重耦合)；而改形前景上 Ph≲0.09 只能靠平均/涂抹(石化,杀编辑)。任何保真机制停在 Ph~0.12 且视觉不一致。一致-保真权衡基本(ceiling A)，5 个独立机制(场级5/WLS加权/auto-γ★/attention-Laplacian/IRLS)全确认。**
+- **"更聪明的耦合/加权/门控"分支彻底穷尽**。真正的 fork：(1) **few-step**(放松严格单步,给 cross-view attention 多遍把 mode 传播到一致几何——RL3DEdit 一致性正来自多步 DiT cross-attn,我们从未试)；(2) **重定位 deliverable**(方法在低偏置/外观编辑 face→Einstein 几乎无代价上真 work,bear 极端改形是被精确刻画的失效边界)→转写作。
+
+## 2026-06-30 — auto-γ★ 标度校准实验（负结果：mode 方差压倒几何方差，γ 不可逆方差校准）
+
+**做了什么**：实现 `estimate_gamma_star`（[[wls_derivation]] §9）——$\gamma^\star=\sigma_c^2/(\sigma_{\text{dis}}^2-\sigma_c^2)$，$\sigma_c^2$=两种子场估计差(数据观测噪声)、$\sigma_{\text{dis}}^2$=共享噪声下跨视角 warp 残差。预期 $\sigma_{\text{dis}}^2\approx2\sigma_c^2\Rightarrow\gamma^\star\approx1$（命中手调均衡点）。
+
+**4 场景结果（负）**：bear σ_c²=0.218/σ_dis²=0.306→γ★=2.47；face 0.234/0.243→26;fangzhou 0.194/**0.071**→爆;person 0.239/**0.079**→爆。$\sigma_{\text{dis}}^2/\sigma_c^2\in[0.33,1.40]$，**从不接近 2**，低偏置场景甚至 <1 → 减法变负 → γ★ 失稳。
+
+**诊断（=项目核心墙的新化身）**：两探针测的是**不同 regime**——$\sigma_c^2$(两不同种子)被 **mode-selection 方差**主导(~0.2，不同种子选不同 grizzly)；$\sigma_{\text{dis}}^2$(共享种子)只剩几何分歧(小)。**苹果减橘子**。⇒ **场的主方差是 mode(~0.2)，远压几何分歧(0.07–0.31)**；加权/耦合校准在斗小方差，**大方差是 mode、只有 attention 动得了**——与 WLS 负、场级 5 负同一结论的第三次到达。$\sigma_{\text{dis}}^2$ 单独干净(rank-order 合理：bear 最大/人最小)，可作 training-free 一致性难度标量。**γ★ 作可用值=死路，作叙事(mode 主导)=有价值。**
+
+## 2026-06-30 — WLS/BLUE §6 权重实现 + 验证（净负结果：有原则加权不胜启发式 conf gate）
+
+**做了什么**：把 `wls_derivation.md` §6 的「有原则权重」实现进 `compare.py`——用 `_build_wls_weights` 把启发式 trust gate `S=FB_mask×depth_conf^κ` 换成 BLUE 逆方差 + 偏置门：`S_{m←n}=v·gate·(1/σ²)`，其中 σ²=1+λ_cyc·(FB cycle 残差)+λ_jac·(warp Jacobian |∇flow|²)（皆零均值噪声项，按可视像素中位数归一），gate=exp(−½(z/τ)²) 来自**源 latent 的跨视角重投影残差**（§6 偏置探测器，τ=2）。新增 recipe：`wls_t1/wls_p1/combo_xview_wls/wls_blue`，仅 `weights` 旋钮区别于对应 conf recipe，求解器/xview/γ 全同。
+
+**实验**（仅用户接受的投影档 γ=50/CG@30；`wls_blue` vs `combo_xview_p1`，唯一差别=权重 conf↔wls）：
+- **bear（高几何偏置，statue→grizzly，最坏情形，floor 0.0894）**：combo 0.0852/0.1236/0.9536；wls_blue 0.0877/**0.1568**/0.9583。指标 wls CLIP +27%、ModeCons 略升、Ph≈ → 似 Pareto；**但用户视觉判读=两者差不多**（CLIP 增益=偏置门少耦合前景，未转成可见改善）。
+- **face（低偏置，man→Einstein）**：combo 0.0583/0.2326/**0.9685**；wls_blue 0.0675/**0.2543**/0.9467。**用户视觉判读=combo 更好**（WLS 在低偏置区只是削弱一致性锁换保真，ModeCons 0.969→0.947 掉得可见；两者 Ph 均 sub-floor 过平滑区，差异低意义）。
+
+**结论（净负结果，但强化主论点）**：**有原则的 BLUE 逆方差+重投影偏置门权重，视觉上不胜启发式 VGGT-conf gate**（高偏置场景平手、低偏置场景更差）。CLIP 一致升只是偏置门把前景耦合调弱（少糊≠更对）。⇒ 实证 §6 深层断言「无法靠更聪明的加权消掉几何偏置」：连统计最优权重都赢不了 → **杠杆仍是 cross-view attention，不是更聪明的 S**。负结果地图再加一格（trust gate 的"更聪明加权"分支关闭）。
+
+**测试强度的诚实保留**：偏置门用的是**源 latent** 重投影残差，看不到**编辑导致**的几何偏置（bear statue→grizzly 的真实失效模式恰在此）。更强的检验应改用**编辑估计 c 的**重投影残差作 gate（→ IRLS）。故有两读：(1) 加权根本赢不了墙（支撑主论点，可直接收）；(2) 偏置信号(源latent)太弱，需 c-based 残差再下定论。
+
+**衍生理论核实（同日，核实 ChordEdit 原文 §1 系数 $t$）**：核 OCR 确认 $t$ 是 OT **进度时间**（附录 B.2「t as progress」），先验权重 $=t$ 出自假设 **(A3)**「累积动能 ⇒ 先验精度 $\propto$ 已流逝时间」，比例常数取 1；**非随便估**。关键：**Remark (iii) 原文明言** $(t,\delta)$ 可换 density-weighted **effective durations**「without changing closed form」——ChordEdit 自己 defer 掉了标度校准。**洞见（已写入 wls_derivation §9）**：单视图里 $t:\delta$ 同尺度、比值稳健故无害；**但多视角要让时间精度 $a$ 与跨视角 $S$ 跨尺度平权，$a$ 绝对标度首次 load-bearing → 手调常数 $\gamma=\beta/a$ 正是这个被 defer 的标度模糊的症状**。⇒ **$\gamma$ 可导出非超参**（$\gamma^\star=$ 跨视角精度尺度$/a_{\text{eff}}$），是 training-free **且** hyperparameter-free 的可发表论断。诚实边界：xview 开后求解器/权重视觉差别消失 ⇒ $\gamma^\star$ 是几何轴/鲁棒性/无超参贡献，非画质提升。
+
+**wls_derivation.md 同步更新**：§1 加有效精度 $a_{\text{eff}}$ + ChordEdit (A3)/Remark(iii) provenance；§4 BLUE→GLS 术语诚实 + (★) 不动点≠BLUE（解 $L_{\text{dir}}\ne L_{\text{sym}}$）；新增 §9（$\gamma$ 可导出标度校准）+ §10（WLS 实证负结果 + attention 作第三类无偏观测的收口方向）。
+
+**决策点交用户**：(a) 实现并 4 场景跑 auto-$\gamma^\star$ 校准（EV 最高的单个新实验）；(b) 先落盘状态再开工。倾向先落盘。加权分支冻结为说明性负结果，杠杆转 cross-view attention 作第三类观测 + $\gamma$ 导出。
+
 ## 2026-06-30 — 4场景泛化 + 三轮survey + 求解器消融（CG 取代 Jacobi 作投影默认）
 
 **(1) 泛化验证（compare.py 跨场景）**：双轴规律在 bear/face→Einstein/fangzhou→clown/person→Superman **4/4 复现**：

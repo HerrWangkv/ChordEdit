@@ -65,6 +65,9 @@ class Recipe:
     t_end: float = T_END             # proximal-refinement strength (re-noise level)
     n_prox: int = 1                  # number of proximal-refinement passes
     solver: str = "jacobi"           # "jacobi" (directed) | "cg" (symmetric, exact, faster at big gamma)
+    weights: str = "conf"            # cross-view weight S: "conf" (heuristic VGGT-conf gate) |
+                                     #   "wls" (principled inverse-variance + bias gate, sec 6) |
+                                     #   "fb" (raw FB visibility mask, no trust) ; "fb" overrides trust
 
 
 # ----------------------------------------------------------------------------- registry
@@ -98,6 +101,16 @@ REGISTRY: dict[str, Recipe] = {
                          xview=True, gamma=50.0, jacobi_iters=30, t_end=0.50, solver="cg"),
     "prox06":     Recipe("locked corner + proximal refinement t_end=0.60 (best ModeCons)",
                          xview=True, gamma=50.0, jacobi_iters=30, t_end=0.60, solver="cg"),
+    # --- WLS / BLUE weights (wls_derivation.md sec 6): inverse-variance + reprojection bias gate,
+    #     replacing the heuristic VGGT-conf trust gate. S = v * gate / sigma^2 (training-free). ---
+    "wls_t1":     Recipe("CRN + WLS inverse-variance+bias-gate weights, gamma=1 (vs tgc_t1)",
+                         gamma=1.0, weights="wls"),
+    "wls_p1":     Recipe("CRN + WLS weights, projection gamma=50 [CG@30] (the BLUE estimate)",
+                         gamma=50.0, jacobi_iters=30, solver="cg", weights="wls"),
+    "combo_xview_wls": Recipe("xview + WLS weights gamma=1 (mode-lock x principled geometry-lock)",
+                              xview=True, gamma=1.0, weights="wls"),
+    "wls_blue":   Recipe("recommended: xview + WLS weights + projection gamma=50 symmetric-CG (BLUE)",
+                         xview=True, gamma=50.0, jacobi_iters=30, solver="cg", weights="wls"),
     # --- directed-Jacobi references for the solver ablation (projection now defaults to CG) ---
     "tgc_p1_jac":  Recipe("tgc_p1 (NO xview) directed-Jacobi — solver ablation vs tgc_p1",
                           gamma=50.0, jacobi_iters=30, solver="jacobi"),
@@ -145,6 +158,20 @@ class CrossViewAttnProcessor:
         value = value.view(B, -1, attn.heads, head_dim).transpose(1, 2)
         if attn.norm_q is not None: query = attn.norm_q(query)
         if attn.norm_k is not None: key = attn.norm_k(key)
+        # capture the frozen cross-view affinity A (attention_laplacian_derivation sec 2/5): explicit
+        # softmax(QK^T) over the pooled keys, head-averaged, at low-res layers (T <= cap_tokens).
+        if is_self and self.state.get("capture"):
+            self.state.setdefault("seen_T", {})
+            cnt = self.state["seen_T"].get(T, (0, 0, 0))[0]
+            self.state["seen_T"][T] = (cnt + 1, int(share), B)
+        if (share and self.state.get("capture")
+                and T <= self.state.get("cap_tokens", 0)):
+            scale = head_dim ** -0.5
+            G = B // self.n_views
+            aw = torch.softmax((query.float() @ key.float().transpose(-1, -2)) * scale, dim=-1)
+            # (B,heads,T,nv*T) -> (G,nv,heads,T,nv,T); avg heads, avg over G cond-groups -> (nv,T,nv,T)
+            aw = aw.view(G, self.n_views, attn.heads, T, self.n_views, T).mean(2).mean(0)
+            self.state["affinity"].setdefault(T, []).append(aw.detach())   # [m, p, n, q]
         out = F.scaled_dot_product_attention(query, key, value, dropout_p=0.0, is_causal=False)
         out = out.transpose(1, 2).reshape(B, -1, attn.heads * head_dim).to(query.dtype)
         out = attn.to_out[0](out); out = attn.to_out[1](out)
@@ -192,7 +219,8 @@ class Comparator:
         self.clip = M.ClipDirectional(device)
 
         # install cross-view processors on self-attn (attn1); default on cross-attn (attn2)
-        self.xstate = {"enable": False, "max_tokens": 10 ** 9}
+        self.xstate = {"enable": False, "max_tokens": 10 ** 9,
+                       "capture": False, "cap_tokens": 0, "affinity": {}}
         procs = {}
         for name in self.pipe.unet.attn_processors.keys():
             procs[name] = (CrossViewAttnProcessor(self.Mv, self.xstate)
@@ -230,6 +258,220 @@ class Comparator:
                 self.Dt[m] += s[0]
         self.floor = M.ph_loss(self.images, self.vggt, self.transforms_path,
                                self.frame_names, self.device)["ph_loss"]
+        self._build_wls_weights()
+
+    # ---- principled WLS weights (wls_derivation.md sec 6) -------------------------------------
+    # The heuristic gate above is S = v * conf^kappa with conf = VGGT depth confidence. Sec 6 says
+    # that is wrong: conf measures DIFFICULTY, not bias. The BLUE-valid weight is S = v * gate / s2,
+    # with s2 (zero-mean observation noise) estimated training-free from the FB cycle-consistency
+    # residual + the warp-Jacobian stretching, and `gate` (the geometric-BIAS detector) from the
+    # cross-view REPROJECTION residual on the source latents -- large reprojection residual means
+    # W_{m<-n} x^(n) does not align x^(m), i.e. the correspondence injects bias, so S -> 0 there.
+    def _build_wls_weights(self, lam_cyc=1.0, lam_jac=1.0, bias_tau=2.0):
+        dt = self.latents.dtype
+        self.S_wls = {}
+        self.Dt_wls = torch.zeros((self.Mv, 1, 64, 64), device=self.device, dtype=dt)
+        self._wls_v, self._wls_inv = {}, {}          # cached visibility & inverse-variance (for IRLS)
+
+        def med_pos(r, v):
+            sel = r[v > 0.5]
+            return (sel.median() if sel.numel() else r.median()).clamp(min=1e-8)
+
+        def grad_sq(f):  # squared spatial gradient magnitude of a (1,2,64,64) flow field
+            gx = F.pad(f[:, :, :, 1:] - f[:, :, :, :-1], (0, 1, 0, 0))
+            gy = F.pad(f[:, :, 1:, :] - f[:, :, :-1, :], (0, 0, 0, 1))
+            return (gx ** 2 + gy ** 2).sum(1, keepdim=True)
+
+        for m in range(self.Mv):
+            for n in range(self.Mv):
+                if m == n:
+                    continue
+                f_mn = self.flows[(m, n)].float()      # warps view n into view m (W_{m<-n})
+                f_nm = self.flows[(n, m)].float()
+                v = self.masks[(m, n)].float()         # forward-backward visibility
+
+                # (1) FB cycle-consistency residual: round-trip displacement at latent res.
+                rt = f_mn + self.pipe._warp_tensor(f_nm, f_mn)
+                r_cyc = (rt ** 2).sum(1, keepdim=True)
+                # (2) warp-Jacobian stretching: bilinear resampling variance grows with |grad flow|.
+                r_jac = grad_sq(f_mn)
+                # observation noise variance (clean/unstretched pixel -> s2 ~= 1)
+                s2 = 1.0 + lam_cyc * (r_cyc / med_pos(r_cyc, v)) + lam_jac * (r_jac / med_pos(r_jac, v))
+                inv = 1.0 / s2
+
+                # (3) reprojection residual on the SOURCE latents -> geometric-bias gate.
+                xn_w = self.pipe._warp_tensor(self.latents[n:n+1].float(), f_mn)
+                r_rep = ((self.latents[m:m+1].float() - xn_w) ** 2).sum(1, keepdim=True)
+                z = r_rep / med_pos(r_rep, v)
+                gate = torch.exp(-0.5 * (z / bias_tau) ** 2)   # ~1 at typical residual, ->0 when biased
+
+                s = (v * gate * inv).to(dt)
+                self.S_wls[(m, n)] = s
+                self.Dt_wls[m] += s[0]
+                self._wls_v[(m, n)] = v                 # cache for IRLS gate rebuild
+                self._wls_inv[(m, n)] = inv
+
+    # ---- IRLS: rebuild the bias gate from the EDITED field's cross-view residual --------------
+    # wls_blue's gate uses the SOURCE-latent reprojection residual -> blind to EDIT-induced bias.
+    # Here the gate is a redescending robust weight on the residual of the CURRENT field (Welsch
+    # M-estimator), recomputed each iteration: couple where views already agree, back off where the
+    # edit persistently diverges (= biased correspondence) instead of smearing it. (wls_derivation §10.)
+    def _wls_weights_from_field(self, field, bias_tau=2.0):
+        """S_{m<-n} = v * gate(||field^m - W field^n||) * inv_var, gate redescending (Welsch)."""
+        dt = self.latents.dtype
+        S = {}; D = torch.zeros((self.Mv, 1, 64, 64), device=self.device, dtype=dt)
+        for m in range(self.Mv):
+            for n in range(self.Mv):
+                if m == n: continue
+                v, inv = self._wls_v[(m, n)], self._wls_inv[(m, n)]
+                fn_w = self.pipe._warp_tensor(field[n:n+1].float(), self.flows[(m, n)])
+                r = ((field[m:m+1].float() - fn_w) ** 2).sum(1, keepdim=True)   # edited cross-view residual
+                sel = r[v > 0.5]
+                med = (sel.median() if sel.numel() else r.median()).clamp(min=1e-8)
+                gate = torch.exp(-0.5 * (r / med / bias_tau) ** 2)
+                s = (v * gate * inv).to(dt)
+                S[(m, n)] = s; D[m] += s[0]
+        return S, D
+
+    def run_irls(self, gamma=50.0, iters_cg=30, n_irls=3, bias_tau=2.0, xview=True):
+        """wls_blue with the bias gate driven by the edited field's residual, iterated (IRLS).
+        returns (c, u_source_gate [= wls_blue], u_irls)."""
+        c = self._field(self._noise("shared"), xview, 1024 if xview else 0)
+        u_src = self._cg(c, gamma, self.S_wls, iters_cg)            # iter 0 = source-gate (wls_blue)
+        u = u_src
+        for _ in range(max(n_irls, 1)):
+            S, _D = self._wls_weights_from_field(u, bias_tau)        # gate from current edit
+            u = self._cg(c, gamma, S, iters_cg)
+        return c, u_src, u
+
+    def estimate_gamma_star(self):
+        """Derive the coupling strength gamma from a COMMON VARIANCE SCALE (wls_derivation.md sec 9),
+        instead of hand-tuning it. The data term (precision a) and the cross-view term (precision S)
+        are both inverse-variances of observations of the same u-field; once measured in the same
+        u-space units, gamma falls out:
+            sigma_c^2   = measurement noise of the single-step Chord field c, from TWO noise seeds
+                          (c is a noisy observation of u; two CRN seeds give an unbiased noise probe).
+            sigma_dis^2 = cross-view disagreement var on visible support, ||c^(m)-W_{m<-n}c^(n)||^2.
+                          Since c^(m) and c^(n) each carry sigma_c^2, the neighbor OBSERVATION noise
+                          is sigma_warp^2 = sigma_dis^2 - sigma_c^2 (subtract the target's self-noise).
+            gamma*      = sigma_c^2 / sigma_warp^2  (inverse-variance balance).
+        If the cross-view disagreement is PURE independent estimation noise (sigma_dis^2 = 2 sigma_c^2),
+        gamma* = 1 -- exactly the hand-tuned balanced working point (tgc_t1). Warp noise/bias inflates
+        sigma_dis^2 -> gamma* < 1 (trust the warped neighbor less). This is the 'effective duration'
+        calibration ChordEdit deferred (Remark iii): harmless single-view, load-bearing multi-view."""
+        with torch.no_grad():
+            def crn(seed):
+                torch.manual_seed(seed); torch.cuda.manual_seed_all(seed)
+                n = torch.randn((1, 4, 64, 64), device=self.device, dtype=self.latents.dtype)
+                return n.repeat(self.Mv, 1, 1, 1)
+            ca = self._field(crn(42), False, 0)
+            cb = self._field(crn(1234), False, 0)
+            sigma_c2 = 0.5 * float(((ca - cb).float() ** 2).mean())   # per-element measurement var
+            c = ca
+            num = den = 0.0
+            for m in range(self.Mv):
+                for n in range(self.Mv):
+                    if m == n: continue
+                    v = self.masks[(m, n)].float()                    # visibility (1,1,64,64)
+                    r = ((c[m:m+1].float() - self.pipe._warp_tensor(c[n:n+1], self.flows[(m, n)]).float()) ** 2
+                         ).mean(1, keepdim=True)                      # per-element, over channels
+                    num += float((v * r).sum()); den += float(v.sum())
+        sigma_dis2 = num / (den + 1e-9)
+        sigma_warp2 = max(sigma_dis2 - sigma_c2, 1e-9)
+        gamma_star = sigma_c2 / sigma_warp2
+        return {"sigma_c2": sigma_c2, "sigma_dis2": sigma_dis2,
+                "sigma_warp2": sigma_warp2, "gamma_star": gamma_star}
+
+    # ---- attention-Laplacian path (attention_laplacian_derivation.md) -----------------------
+    # Replace the BIASED warp-Laplacian (wls_derivation sec 6) with the attention-affinity graph
+    # Laplacian: A matches in the TARGET/edited domain (grizzly<->grizzly), not source geometry,
+    # so it is the unbiased coupling for shape-changing foreground. Same convex WLS, same CG.
+    def _capture_affinity(self, noise, cap_tokens=256):
+        """one xview forward at the noised latent -> (frozen) cross-view affinity A + the one-shot
+        xview field c_attn (= first Jacobi iterate of the solve, sec 7)."""
+        self.xstate["enable"] = True; self.xstate["max_tokens"] = cap_tokens
+        self.xstate["capture"] = True; self.xstate["affinity"] = {}
+        self.xstate["cap_tokens"] = cap_tokens; self.xstate["seen_T"] = {}
+        with torch.no_grad():
+            c_attn = self.pipe._u_estimate(self.latents, self.src_embed, self.tgt_embed, [noise],
+                                           float(self.params["t_start"]), self.params["t_delta"],
+                                           use_coupling=False)
+        self.xstate["capture"] = False
+        buckets = self.xstate["affinity"]
+        if not buckets:
+            seen = self.xstate.get("seen_T", {})
+            raise RuntimeError(f"no affinity captured. self-attn T seen (T:(count,share,B)): "
+                               f"{dict(sorted(seen.items()))} ; cap_tokens={cap_tokens}")
+        T = max(buckets)                                  # finest captured resolution
+        A4 = torch.stack(buckets[T], 0).mean(0).float()   # (Mv,T,Mv,T), averaged over layers/steps
+        self.A_T, self.A_r = T, int(round(T ** 0.5))
+        self.A_sym = {}                                   # symmetric cross-view blocks (T,T)
+        for m in range(self.Mv):
+            for n in range(self.Mv):
+                if m == n: continue
+                self.A_sym[(m, n)] = 0.5 * (A4[m, :, n, :] + A4[n, :, m, :].t())
+        return c_attn
+
+    def _down(self, u):
+        k = 64 // self.A_r
+        return F.avg_pool2d(u.float(), k, stride=k)
+
+    def _downT(self, v):
+        """adjoint of _down (avg-pool) via autograd vjp -> keeps H = I + lam*Down^T L Down SPD."""
+        x = torch.zeros((self.Mv, 4, 64, 64), device=self.device, dtype=torch.float32, requires_grad=True)
+        with torch.enable_grad():
+            y = self._down(x)
+            (g,) = torch.autograd.grad(y, x, grad_outputs=v.float())
+        return g.detach()
+
+    def _Lattn_lr(self, vlr):
+        """attention-graph Laplacian at low res: (L v)^m = deg_m . v^m - sum_{n!=m} A_sym_{m,n} v^n."""
+        Mv, T = self.Mv, self.A_T
+        v = vlr.reshape(Mv, 4, T).permute(0, 2, 1)        # (Mv, T, 4)
+        out = torch.empty_like(v)
+        for m in range(Mv):
+            agg = torch.zeros((T, 4), device=v.device, dtype=v.dtype)
+            deg = torch.zeros((T, 1), device=v.device, dtype=v.dtype)
+            for n in range(Mv):
+                if m == n: continue
+                A = self.A_sym[(m, n)]
+                agg = agg + A @ v[n]
+                deg = deg + A.sum(1, keepdim=True)
+            out[m] = deg * v[m] - agg
+        return out.permute(0, 2, 1).reshape(Mv, 4, self.A_r, self.A_r)
+
+    def _Lattn(self, u):
+        return self._downT(self._Lattn_lr(self._down(u)))
+
+    def _cg_attn(self, c, lam, iters=30, tol=1e-5):
+        """solve (I + lam*L_attn) u = c by CG (SPD). data precision a normalized to 1."""
+        H = lambda v: v + lam * self._Lattn(v)
+        u = c.clone().float(); r = c.float() - H(u); p = r.clone()
+        rs = float((r * r).sum()); cn = float((c.float() ** 2).sum()) ** 0.5 + 1e-12
+        for _ in range(iters):
+            Hp = H(p); alpha = rs / (float((p * Hp).sum()) + 1e-20)
+            u = u + alpha * p; r = r - alpha * Hp
+            rs_new = float((r * r).sum())
+            if rs_new ** 0.5 / cn < tol: break
+            p = r + (rs_new / (rs + 1e-20)) * p; rs = rs_new
+        return u.to(c.dtype)
+
+    def run_attn(self, lam=10.0, iters=30, cap_tokens=256):
+        """data term = independent self-attn estimate c_self; coupling = solved attention-Laplacian.
+        returns (c_self [baseline], c_attn [one-shot xview], u [solved L_attn])."""
+        noise = self._noise("shared")
+        c_self = self._field(noise, False, 0)
+        c_attn = self._capture_affinity(noise, cap_tokens)
+        u = self._cg_attn(c_self, lam, iters)
+        return c_self, c_attn, u
+
+    def _weights(self, r: Recipe):
+        """select the cross-view weight maps (S, D) for a recipe."""
+        if r.weights == "wls":
+            return self.S_wls, self.Dt_wls
+        if r.weights == "fb" or not r.trust:
+            return self.masks, self.D
+        return self.S, self.Dt
 
     def _noise(self, mode):
         torch.manual_seed(42); torch.cuda.manual_seed_all(42)
@@ -413,7 +655,7 @@ class Comparator:
         return self._jacobi(c, gamma, iters, Smap, Dmap)
 
     def run(self, r: Recipe):
-        Smap, Dmap = (self.S, self.Dt) if r.trust else (self.masks, self.D)
+        Smap, Dmap = self._weights(r)
         c = self._field(self._noise(r.noise), r.xview, r.xview_maxtok)
         u = self._solve(c, r.gamma, r.jacobi_iters, Smap, Dmap, r.solver)
         if r.eta > 0:
@@ -486,6 +728,18 @@ def main():
     ap.add_argument("--list", action="store_true", help="list recipes and exit")
     ap.add_argument("--solver-bench", action="store_true",
                     help="benchmark directed-Jacobi vs symmetric-CG (residual decay + agreement)")
+    ap.add_argument("--gamma-star", action="store_true",
+                    help="derive coupling strength gamma from a common variance scale (sec 9); no tuning")
+    ap.add_argument("--attn-lap", action="store_true",
+                    help="attention-Laplacian coupling: baseline vs one-shot xview vs solved L_attn")
+    ap.add_argument("--lam", type=float, default=10.0, help="attention-Laplacian strength")
+    ap.add_argument("--irls", action="store_true",
+                    help="wls_blue with edited-residual bias gate, iterated (IRLS)")
+    ap.add_argument("--irls-iters", type=int, default=3, help="IRLS reweighting iterations")
+    ap.add_argument("--irls-tau", type=float, default=2.0, help="IRLS bias-gate temperature")
+    ap.add_argument("--lams", default=None, help="comma list of L_attn strengths (overrides --lam)")
+    ap.add_argument("--cap-tokens", default="256",
+                    help="comma list of affinity token caps (256=16x16, 1024=32x32)")
     args = ap.parse_args()
 
     if args.list:
@@ -540,6 +794,76 @@ def main():
         print(f"{'solver':<8} {'iters':<6} {'time(ms)':<9} {'Ph':<7} {'CLIP':<7} {'ModeCons':<8}")
         for name, it, t, m in cmp.solver_sweep(50.0):
             print(f"{name:<8} {it:<6} {t*1000:<9.1f} {m['ph']:<7.4f} {m['clip']:<7.4f} {m['mode_cons']:<8.4f}")
+        return
+    if args.irls:
+        c, u_src, u_irls = cmp.run_irls(gamma=50.0, iters_cg=30,
+                                        n_irls=args.irls_iters, bias_tau=args.irls_tau)
+        out_i = args.out or f"results/irls_{args.scene}"
+        os.makedirs(out_i, exist_ok=True)
+        N = cmp._noise("shared"); rows = [("source", cmp.images)]; res = {}
+        print(f"GT floor Ph-Loss = {cmp.floor:.4f}")
+        print(f"{'field':<28} | {'Ph':<7} | {'CLIP':<7} | {'ModeCons':<8}")
+        print("-" * 60)
+        for name, field in [("baseline_chord", c), ("wls_blue_srcgate", u_src),
+                            (f"irls_x{args.irls_iters}_tau{args.irls_tau:g}", u_irls)]:
+            imgs = cmp._decode(field, N, True, 1024, T_END, 1)   # decode with xview (wls_blue uses it)
+            m = cmp._eval(imgs); res[name] = m
+            sub = os.path.join(out_i, name); os.makedirs(sub, exist_ok=True)
+            for i, im in enumerate(imgs): im.save(os.path.join(sub, f"frame_{frames[i]:05d}.png"))
+            rows.append((f"{name} {m['ph']:.3f}/{m['clip']:.3f}/{m['mode_cons']:.3f}", imgs))
+            print(f"{name:<28} | {m['ph']:<7.4f} | {m['clip']:<7.4f} | {m['mode_cons']:<8.4f}")
+        with open(os.path.join(out_i, "summary.json"), "w") as f:
+            json.dump({"scene": args.scene, "irls_iters": args.irls_iters,
+                       "irls_tau": args.irls_tau, "floor": cmp.floor, "results": res}, f, indent=2)
+        grid(cmp.images, rows, frames, os.path.join(out_i, "compare.png"))
+        print(f"\nSaved -> {out_i}/")
+        return
+    if args.attn_lap:
+        caps = [int(x) for x in args.cap_tokens.split(",")]
+        lams = [float(x) for x in (args.lams.split(",") if args.lams else [str(args.lam)])]
+        out_a = args.out or f"results/attn_lap_{args.scene}"
+        os.makedirs(out_a, exist_ok=True)
+        N = cmp._noise("shared"); noise = cmp._noise("shared")
+        rows = [("source", cmp.images)]; res = {}
+        print(f"GT floor Ph-Loss = {cmp.floor:.4f}")
+        print(f"{'field':<26} | {'Ph':<7} | {'CLIP':<7} | {'ModeCons':<8}")
+        print("-" * 60)
+
+        def _save_eval(name, field):
+            imgs = cmp._decode(field, N, False, 0, T_END, 1)
+            m = cmp._eval(imgs); res[name] = m
+            sub = os.path.join(out_a, name); os.makedirs(sub, exist_ok=True)
+            for i, im in enumerate(imgs): im.save(os.path.join(sub, f"frame_{frames[i]:05d}.png"))
+            rows.append((f"{name} {m['ph']:.3f}/{m['clip']:.3f}/{m['mode_cons']:.3f}", imgs))
+            print(f"{name:<26} | {m['ph']:<7.4f} | {m['clip']:<7.4f} | {m['mode_cons']:<8.4f}")
+
+        c_self = cmp._field(noise, False, 0)
+        _save_eval("baseline_self", c_self)
+        for cap in caps:
+            c_attn = cmp._capture_affinity(noise, cap)         # capture once per resolution
+            _save_eval(f"oneshot_xview_r{cmp.A_r}", c_attn)
+            for lam in lams:
+                u = cmp._cg_attn(c_self, lam, 30)              # reuse captured affinity over lams
+                _save_eval(f"attnLap_r{cmp.A_r}_lam{lam:g}", u)
+        with open(os.path.join(out_a, "summary.json"), "w") as f:
+            json.dump({"scene": args.scene, "caps": caps, "lams": lams,
+                       "floor": cmp.floor, "results": res}, f, indent=2)
+        grid(cmp.images, rows, frames, os.path.join(out_a, "compare.png"))
+        print(f"\nSaved -> {out_a}/  (Ph floor={cmp.floor:.4f})")
+        return
+    if args.gamma_star:
+        g = cmp.estimate_gamma_star()
+        print("===== derived coupling strength (sec 9: common-variance calibration) =====")
+        print(f"  sigma_c^2    (data-obs noise, two-seed)     = {g['sigma_c2']:.5e}")
+        print(f"  sigma_dis^2  (cross-view disagreement)      = {g['sigma_dis2']:.5e}")
+        print(f"  sigma_warp^2 (neighbor-obs noise = dis - c) = {g['sigma_warp2']:.5e}")
+        print(f"  --> gamma*  = sigma_c^2 / sigma_warp^2      = {g['gamma_star']:.4f}")
+        print(f"  (hand-tuned balanced reference: tgc_t1 gamma=1)")
+        out_g = args.out or f"results/gamma_star_{args.scene}"
+        os.makedirs(out_g, exist_ok=True)
+        with open(os.path.join(out_g, "gamma_star.json"), "w") as f:
+            json.dump({"scene": args.scene, "frames": frames, **g}, f, indent=2)
+        print(f"\nSaved -> {out_g}/gamma_star.json")
         return
     print(f"{'method':<18} | {'Ph':<7} | {'CLIP':<7} | {'ModeCons':<8}")
     print("-" * 52)

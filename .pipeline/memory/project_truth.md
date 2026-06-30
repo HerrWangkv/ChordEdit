@@ -1,73 +1,67 @@
 # Project Truth
-_最后同步：2026-06-30（/omp:sync；+4场景泛化 + 三轮survey/differentiation + 求解器消融(CG默认)）_
-
-> **工具链**：所有机制统一在根目录 `compare.py`（命名 Recipe，多场景，`--methods all` 全扫，`--solver-bench` 求解器评估）；旧 h6_*.py 归档 `experiments/`。
-> **泛化已验证**：双轴规律(xview升ModeCons/prox06最高ModeCons/combo_p1最低Ph/TGC降ModeCons) 在 bear/face→Einstein/person→Superman/fangzhou→clown **4/4 复现**；适用边界=编辑语义跳跃(bear石像→野熊最严苛、人→人物几乎无保真代价)。
-> **求解器**：(★) 投影类 recipe(γ=50) 默认 **symmetric CG @30**（Prop1 SPD，矩阵-free，warp伴随用autograd vjp）——4场景一致更优(directed Jacobi 常停滞且过平滑掉CLIP；CG保真更好、真收敛)；PCG对角=负结果；γ=1 recipe 保留Jacobi。directed-Jacobi 留作 ablation(tgc_p1_jac/prox06_jac)。
-> **新颖性收紧**：三轮 survey 发现 FlowSlider(2604.02088)/SAM-Flow(2606.06228)/FusionEdit(2602.08725) 已在**单图**做 fidelity/steering分解·软mask局部化·注意力调制 → 护城河=**MULTI-VIEW**(见 related_work_differentiation.md)。
+_最后同步：2026-06-30T(/omp:sync 全量重建；5 路负结果收口 + wls_blue 暂定最佳 + frontier 钉死)_
 
 ## 研究主题
-Multi-View Consistent Image Editing built on ChordEdit (one-step low-energy transport)
-窄象限：单步 × 无 MV 生成先验 × 几何接地(VGGT) × 免训练（training-free，全程坚持）。
+**Multi-View Consistent Image Editing built on ChordEdit**（one-step low-energy transport）。
+窄象限（全程坚持）：**单步去噪 × 无 MV 生成先验 × 几何接地(VGGT) × 免训练(training-free)**。对标 RL3DEdit（VGGT+快，但需 RL 微调 42h）。
 
 ## 当前阶段
-experiment — 机制空间已基本穷尽并形成可发表的「特性刻画」；publication 待定位。
-任务 5/5 完成 + TGC 成立 + H5 cross-view attention + COMBO + proximal-refinement 闭环。
+**experiment**（机制空间已穷尽并形成可发表刻画）→ **publication near-ready (0/2)**。tasks.json 主线 5/5 done。
 
-## 已确认决策
-- 2026-06-29 选定 I1 CorrChord（对应点耦合单步传输）+ I2（VGGT 推理时几何引导）联合路线。
-- 2026-06-29 重建评估体系：弃 Farneback warp-L1，改 RL3DEdit 对齐的 **Ph-Loss(VGGT深度+GT位姿) + CLIP-directional**；窗口 [1,2,3,4]。
-- 2026-06-29 新颖性核查后贡献重心移到**多视角耦合 OT 推导**（Prop 1 无条件唯一 / Prop 2 ℓ∞ 压缩）。
-- 2026-06-30 频率分离/锚广播/置信门控/best-of-N 全部撞同一墙 → 转**去噪器层 mode 共享（H5 cross-view attention）**。
-- 2026-06-30 引入 **ModeCons 指标**（跨视角 CLIP-image 特征余弦），补 Ph-Loss 对语义 mode 一致性盲区。
-- 2026-06-30 确立**两条正交一致性轴**：几何重投影(Ph-Loss) vs 语义 mode(ModeCons)。TGC 改善前者、伤后者；cross-view attention 改善后者 → 可叠加。
-- 2026-06-30 用 ChordEdit **自带 optional 组件 = proximal refinement（§4.3，target-only 单次去噪 = 本仓 cleanup/_pred_x0）** 作一致的保真恢复杠杆。
+## 已确认决策（decision_log，倒序）
+- 2026-06-30 **暂定 `wls_blue` 为最佳工作点/deliverable**（用户拍板）：在视觉可一致(Ph≲0.09)档里保真最高(0.088/0.157/0.958，CLIP 胜启发式 conf-gate 27%)。"暂时"——不排除后续 few-step/重定位。
+- 2026-06-30 **IRLS（编辑后残差偏置门）= 第 5 个收敛负结果**：保真高(0.124/0.219)但**视觉非常不一致**(用户判)。钉死 frontier：视觉一致需 Ph≲0.09→只能石化；保真机制停在 Ph~0.12→不一致。
+- 2026-06-30 **Attention-Laplacian 无偏耦合 = 负结果**：warp 拉普拉斯换注意力亲和图拉普拉斯（目标域对应，无源-warp 偏置），同一 WLS/CG。P2 成立(32×32 锁几何 Ph→0.126)但**解 attention-Laplacian 视觉完全不一致**(冻结 A 弥散，solve 放大错配)；one-shot xview 才锁 mode。
+- 2026-06-30 **auto-γ★ 标度校准 = 负结果**：mode-selection 方差压倒几何分歧，γ 不可逆方差校准（2/4 场景爆）。第三次撞同一墙。
+- 2026-06-30 **WLS §6 有原则权重 = 净负结果**：逆方差+重投影偏置门视觉不胜启发式 conf gate。
+- 2026-06-30 核实 ChordEdit $t$=OT 进度时间(假设 A3)，Remark(iii) defer 的 effective-duration 校准 → 多视角令 $\gamma$ 标度首次 load-bearing。
+- 2026-06-30 投影类 recipe(γ=50) 默认 **symmetric-CG@30**（取代 directed-Jacobi；4 场景一致更优）。
+- 2026-06-30 代码统一到根目录 **`compare.py`**（命名 Recipe）；旧 h6_*.py 归档 `experiments/`。
+- 2026-06-30 双轴一致性确立：几何 **Ph-Loss** vs 语义 **ModeCons**；TGC 改善前者伤后者、cross-view attention 改善后者 → 可叠加(COMBO)。
+- 2026-06-30 用 ChordEdit 自带 proximal refinement(§4.3, target-only) 作一致的保真恢复杠杆。
+- 2026-06-29 选定 I1 CorrChord（对应点耦合单步传输）+ I2（VGGT 推理时几何引导）。
+- 2026-06-29 重建评估：弃 Farneback warp-L1，改 **Ph-Loss(VGGT深度+GT位姿) + CLIP-dir**；窗口 [1,2,3,4]。
+- 2026-06-29 贡献重心移到**多视角耦合 OT 推导**（Prop1 无条件唯一 / Prop2 ℓ∞ 压缩）。
 
 ## 阶段进展摘要
 
 ### Survey
-- 语料库 50 篇（两轮）。含 ChordEdit/FlowEdit/DNAEdit/RL3DEdit/IN2N/VGGT 全文 OCR。清单见 literature_bank.md，gap 见 gap_matrix.md。
+语料 62 篇（三轮；含 ChordEdit/FlowEdit/DNAEdit/RL3DEdit/IN2N/VGGT 全文 OCR）。**新颖性警报**：FlowSlider(2604.02088)/SAM-Flow(2606.06228)/FusionEdit(2602.08725) 已在**单图**做 fidelity/steering 分解·软mask·注意力调制 → 护城河收紧到 **MULTI-VIEW**（见 related_work_differentiation.md，须引用区分）。
 
 ### Ideation
-- idea_board.json 评估 5 候选，选 I1+I2。理论见 theory_notes：`u_hat ≡ V^Δ=v_tgt−v_src`；不一致根因=(a)逐视角独立噪声+(b)目标 mode 自由；机制 H1–H6。
+idea_board 评估 5 候选，选 I1+I2。理论(theory_notes)：`u_hat≡V^Δ=v_tgt−v_src`；不一致根因=(a)逐视角独立噪声+(b)目标 mode 自由；机制 H1–H6。
 
-### Experiment
-- tasks 1–5 完成（code survey / baseline / CorrChord / VGGT 引导 / 评估重建并验证，floor=0.089≈RL3DEdit 0.076）。
-- **TGC（CRN + Trust-Gated Consensus）成立**：trust gate s=FB_mask×depth_conf^κ 只在 cycle-consistent 共视 support 上耦合 → 一致性几乎免费。T1 g1 = 0.130/0.227 Pareto 支配 shared-uniform；P1 投影到 1.09×floor 实证 P_C 命题。
-- **场级机制全部撞墙（5 负结果）**：γ耦合 / η detail / FFT-band / H4 anchor-warp / conf-target gate / VGGT-conf gate / best-of-N —— 均受限于「源-warp 错配」：前景物体编辑后几何逐视角发散，warp W 来自源图无法跨 mode 对齐。VGGT 原生 conf 在所有角色不可用（gate ✗ / verifier ✗，测的是几何估计难度非编辑不一致）。
-- **H5 cross-view attention（唯一逃逸口，training-free KV 共享）**：单步注入 self-attn 跨视角 K/V 共享。**Ph-Loss 仅 ~5%（0.177→0.168）但视觉明确锁 mode** → 暴露 Ph-Loss 对语义 mode 盲 → 催生 ModeCons 指标。
-- **COMBO = xview(mode-lock) + TGC(geometry-lock)**：ModeCons 证实两机制正交且可叠加——TGC 耦合压 Ph 却降 ModeCons（糊≠对齐 mode）；xview 升 ModeCons；叠加两者皆得。
-- **保真恢复（locked corner 去石化）**：detail-residual η 与 proximal-refinement 两条路线对比 → proximal refinement 胜（同保真下 ModeCons 远高）。但**强编辑必重构构图**（statue→wild grizzly 语义上把熊移出基座、cub 幻觉重现）⇒ "源构图锁" 与 "强目标编辑" 语义对立。
+### Experiment（机制空间已穷尽）
+- tasks 1–5 done（code survey / baseline / CorrChord / VGGT 引导 / 评估重建，floor=0.0894≈RL3DEdit 0.076）。
+- **正向机制**：(1) **shared noise (CRN)** 严格 Pareto 支配 indep（mode-lock 基座，零成本）；(2) **TGC trust-gated projection** 锁几何(Ph↓)；(3) **cross-view attention (xview)** 锁 mode(ModeCons↑)；(4) **proximal refinement** 一致地恢复保真。三者 training-free 可叠加，在 Ph/ModeCons 双轴做 Pareto 改进。4 场景复现。
+- **统一框架（wls_derivation.md）**：时间维(ChordEdit $c$)与跨视角(warp 邻居)并入**同一 WLS**，$HU=ac$($H=aI+L$, SPD)，symmetric-CG 解。
+- **Attention-Laplacian（attention_laplacian_derivation.md，新）**：warp 耦合算子 → 注意力亲和图拉普拉斯（无偏对应）。one-shot xview = 解的第一次 Jacobi 迭代。
+- **5 路负结果地图（5 次撞同一墙）**：① 场级 5 机制(γ/η/FFT-band/H4/conf-target) 撞「源-warp 错配」；② WLS §6 有原则加权不胜启发式；③ auto-γ★ 因 mode 方差压几何方差而失败；④ Attention-Laplacian solve（冻结 A 弥散，solve 放大错配→视觉不一致）；⑤ IRLS 编辑后残差偏置门（保真高但视觉不一致）。共同结论：**"更聪明的耦合/加权/门控"彻底穷尽；改形前景上一致-保真权衡是基本的**。
+- **frontier 钉死**：视觉跨视角一致需 **Ph ≲ 0.09**（重耦合）；而 Ph≲0.09 在改形前景上只能靠平均/涂抹得到（**石化**，杀编辑）。任何保真机制(IRLS/attnLap/弱 gate)停在 **Ph~0.12 且视觉不一致**。**wls_blue(0.088) 是"视觉可一致"档里保真最高的点。**
+- **VGGT 原生 conf 全不可用**（gate ✗/verifier ✗；测几何难度非编辑不一致）。
 
 ### Publication
-- 暂缓，无草稿。可发表论点已成形：**training-free 单步场级多视角编辑对前景物体有原理性上限；cross-view attention 锁 mode + trust-gated projection 锁几何 + proximal refinement 一致地放大语义**，三者训练-free 叠加在两条一致性轴上做 Pareto 改进；ceiling A 被精确刻画（convincing 编辑细节天然逐视角，故全构图锁封顶保真）。
+暂无草稿。可发表论点已成形（见下"风险"末）。
 
-## 当前最佳实验结果（窗口 [1,2,3,4]，GT floor Ph-Loss=0.0894；指标 Ph-Loss↓ / CLIP-dir↑ / ModeCons↑）
-
-**工作点矩阵（本 session，h6_combo）：**
-- **B1 shared CRN（基线，最保真）**：0.1773 / 0.2362 / 0.9384
-- **COMBO xview+T1 g2（均衡）**：0.1162 / 0.2080 / 0.9390 —— 比 TGC-T1 单独在 Ph 与 ModeCons 两轴同时更优
-- **COMBO xview+P1 g50 eta0（最大一致+锁构图，但软/石化）**：0.0810 / 0.1257 / 0.9579 —— 熊回到原基座、各视角同姿
-- **eta0.3（最佳"全锁"去软点）**：0.0952 / 0.1794 / 0.9469 —— 全锁封顶 ~0.18 CLIP
-- **prox1@0.60（最佳"多视角一致强编辑"，构图被重构）**：0.1281 / 0.2007 / **0.9835**（史上最高 ModeCons，真实毛皮，Ph 优于基线）
-
-**关键对照：**
-- TGC 耦合升一致(Ph↓)但降 ModeCons（0.938→0.922→0.918）；xview 升 ModeCons（→0.953）；COMBO 兼得（证正交）。
-- proximal-refinement vs detail-residual（同保真 ~0.20 CLIP）：prox1@0.6 ModeCons 0.9835 ≫ eta0.6 0.948。
-- projected-detail（让注入细节也一致）：Ph 保持但 CLIP 仅恢复到 ≤0.16，劣于 plain → 实证 convincing 细节天然逐视角。
-- 迭代 prox（2–3 次）过冲，Ph 爆（0.19/0.28）→ 单次更强 t_end 是正确形式。
-
-**历史 Pareto（前轮）**：T1 g1(0.130/0.227 最佳均衡) — P1(0.098/0.134 保证一致但低保真)；shared 噪声严格 Pareto 支配 indep（CRN 是 TGC 基座，零成本）。
+## 当前最佳实验结果（窗口[1,2,3,4]，floor Ph-Loss=0.0894；Ph↓/CLIP↑/ModeCons↑）
+- **crn 基线（最保真）**：0.177 / 0.236 / 0.938
+- **tgc_t1（最佳均衡）**：0.130 / 0.227 / —（Pareto 支配 shared-uniform）
+- **combo_xview_p1（warp 锁构图，软/石化）**：0.085 / 0.124 / 0.954
+- **wls_blue（warp+WLS 权重）← 当前暂定最佳 deliverable**：0.088 / 0.157 / 0.958（视觉可一致档里保真最高；CLIP 胜启发式 conf-gate 27%）
+- **prox1@0.60（最高 ModeCons，强编辑重构构图）**：0.128 / 0.201 / **0.984**
+- **oneshot_xview_r32（最高 ModeCons-attn）**：0.169 / 0.226 / 0.962
+- **attnLap_r32_lam20（attention 锁几何，P2 正向）**：**0.126** / 0.182 / 0.924
 
 ## 方向调整记录
-- 2026-06-29 旧"15.77%改进"作废（坏指标）；评估体系重建对齐 RL3DEdit。
+- 2026-06-29 旧"15.77% 改进"作废（坏指标）→ 评估对齐 RL3DEdit。
 - 2026-06-29 贡献重心 系统/loop → 多视角耦合 OT 理论。
-- 2026-06-30 再次扩展：从「场级耦合」单线 → 「**双轴一致性**（几何 Ph / 语义 ModeCons）× 双机制（projection + cross-view attention）+ proximal-refinement 保真恢复」的完整刻画。
+- 2026-06-30 从「场级耦合」单线 → 「双轴一致性 × 三机制 + ceiling A」完整刻画。
+- 2026-06-30 理论腿扩展：WLS 统一框架 + **两类耦合算子**（warp / attention-Laplacian）皆经 5 路负结果证不可破 ceiling A；wls_blue 暂定最佳 deliverable。
 
 ## 风险 / 阻塞项
-- **ceiling A 已精确刻画为原理性上限（非工程缺陷）**：convincing 编辑细节（毛皮/微纹理/逐视角光照）天然非多视角一致 → 任何强到能锁姿态的投影必杀掉它 → "全构图锁" 封顶 ~0.18 CLIP；强编辑必语义重构构图。这是论点不是 bug。
-- **本轮全部 bear 单场景**：TGC / COMBO / proximal 结论均需 ≥1–2 个非 bear 场景验证泛化（防过拟合），尤其 ModeCons 与 prox@high-t_end 的构图重构边界。
-- **H5 单步偏弱**：单步只给注意力一遍，SD-turbo self-attn 非为跨视角 KV 训练；ModeCons 增益真实但 Ph 增益弱。few-step 是否放大未验。
-- **新颖性**：窄象限真实但单薄；RL3DEdit 已占"VGGT+快+cross-view attn"。立点 = 理论腿(Prop1/2 + P_C) + ModeCons 双轴刻画 + training-free 三机制叠加 + 负结果地图。
-- 跨视角对应在遮挡/大视差/无纹理失效（双向光流校验部分缓解）；prox@high-t_end 有 cub 幻觉（ChordEdit 既有多模态失效）。
-- 理论剩余真缺口（已收窄）：(i) latent vs pixel 域 warp 近似；(ii) 对称 Φ 精确最小化版块对角占优充分条件。见 theory_derivation §7。
+- **ceiling A（原理性上限，非 bug）**：convincing 编辑细节天然逐视角 → 任何强到能锁姿态的投影必杀掉它 → 全构图锁封顶 ~0.18 CLIP；强编辑必语义重构构图。
+- **核心未决已结案（视觉判据）**：attention/IRLS 等保真机制 Ph~0.12 均被用户判"视觉不一致"；wls_blue(0.088,石化但一致) 是视觉可一致档保真最高点。frontier 钉死 = ceiling A 从 5 机制确认。
+- **下一步真正的 fork（改约束，非加 gate）**：(a) wls_blue 多场景固化为 deliverable；(b) few-step（放松严格单步，唯一可能改 regime 的未试杠杆）；(c) 转写作。
+- **新颖性单薄**：窄象限真实但 RL3DEdit 已占"VGGT+快+cross-view attn"。立点 = 理论腿(WLS 框架+Prop1/2+两耦合算子) + ModeCons 双轴 + **5 路负结果地图** + ceiling A frontier 精确刻画。
+- 跨视角对应在遮挡/大视差/无纹理失效；prox@high-t_end 有 cub 幻觉（ChordEdit 既有多模态失效）。
+- **可发表论点**：training-free 单步多视角编辑统一为一个 WLS（时间+跨视角同精度融合，symmetric-CG）；提供 warp 与 attention-Laplacian 两类耦合算子；cross-view attention(one-shot) 是锁 mode 的唯一有效机制；**5 路负结果地图 + frontier 钉死**精确刻画"为何更聪明的耦合都不够"（改形前景一致-保真权衡基本，ceiling A）；wls_blue 是该 frontier 上保真最优的可一致工作点。
