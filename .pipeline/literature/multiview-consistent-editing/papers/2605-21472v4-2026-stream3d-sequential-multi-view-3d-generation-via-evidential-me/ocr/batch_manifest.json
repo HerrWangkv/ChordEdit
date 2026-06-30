@@ -1,0 +1,17 @@
+{
+  "converted_files": 1,
+  "items": [
+    {
+      "input_path": "/storage_local/kwang/repos/ChordEdit/.pipeline/literature/multiview-consistent-editing/papers/2605-21472v4-2026-stream3d-sequential-multi-view-3d-generation-via-evidential-me/paper.pdf",
+      "output_dir": "/storage_local/kwang/repos/ChordEdit/.pipeline/literature/multiview-consistent-editing/papers/2605-21472v4-2026-stream3d-sequential-multi-view-3d-generation-via-evidential-me/ocr/paper",
+      "backend": "pdfminer",
+      "documents": [
+        {
+          "markdown_path": "/storage_local/kwang/repos/ChordEdit/.pipeline/literature/multiview-consistent-editing/papers/2605-21472v4-2026-stream3d-sequential-multi-view-3d-generation-via-evidential-me/ocr/paper/doc_0.md",
+          "markdown_image_paths": [],
+          "output_image_paths": []
+        }
+      ]
+    }
+  ]
+}

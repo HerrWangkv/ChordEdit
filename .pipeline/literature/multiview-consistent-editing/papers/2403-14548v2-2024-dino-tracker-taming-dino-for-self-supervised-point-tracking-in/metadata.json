@@ -1,0 +1,22 @@
+{
+  "source": "arxiv",
+  "title": "DINO-Tracker: Taming DINO for Self-Supervised Point Tracking in a Single Video",
+  "authors": [
+    "Narek Tumanyan",
+    "Assaf Singer",
+    "Shai Bagon",
+    "Tali Dekel"
+  ],
+  "abstract": "We present DINO-Tracker -- a new framework for long-term dense tracking in video. The pillar of our approach is combining test-time training on a single video, with the powerful localized semantic features learned by a pre-trained DINO-ViT model. Specifically, our framework simultaneously adopts DINO's features to fit to the motion observations of the test video, while training a tracker that directly leverages the refined features. The entire framework is trained end-to-end using a combination of self-supervised losses, and regularization that allows us to retain and benefit from DINO's semantic prior. Extensive evaluation demonstrates that our method achieves state-of-the-art results on known benchmarks. DINO-tracker significantly outperforms self-supervised methods and is competitive with state-of-the-art supervised trackers, while outperforming them in challenging cases of tracking under long-term occlusions.",
+  "year": 2024,
+  "published": "2024-03-21T16:49:20Z",
+  "landing_page": "https://arxiv.org/abs/2403.14548v2",
+  "pdf_url": "https://arxiv.org/pdf/2403.14548v2.pdf",
+  "doi": null,
+  "arxiv_id": "2403.14548v2",
+  "venue": "arXiv",
+  "rank": 4,
+  "paper_slug": "2403-14548v2-2024-dino-tracker-taming-dino-for-self-supervised-point-tracking-in",
+  "local_pdf_path": "/storage_local/kwang/repos/ChordEdit/.pipeline/literature/multiview-consistent-editing/papers/2403-14548v2-2024-dino-tracker-taming-dino-for-self-supervised-point-tracking-in/paper.pdf",
+  "pdf_status": "downloaded"
+}

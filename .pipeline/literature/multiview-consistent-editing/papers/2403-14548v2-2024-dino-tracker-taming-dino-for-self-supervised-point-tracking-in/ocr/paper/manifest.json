@@ -1,0 +1,12 @@
+{
+  "input_path": "/storage_local/kwang/repos/ChordEdit/.pipeline/literature/multiview-consistent-editing/papers/2403-14548v2-2024-dino-tracker-taming-dino-for-self-supervised-point-tracking-in/paper.pdf",
+  "output_dir": "/storage_local/kwang/repos/ChordEdit/.pipeline/literature/multiview-consistent-editing/papers/2403-14548v2-2024-dino-tracker-taming-dino-for-self-supervised-point-tracking-in/ocr/paper",
+  "backend": "pdfminer",
+  "documents": [
+    {
+      "markdown_path": "/storage_local/kwang/repos/ChordEdit/.pipeline/literature/multiview-consistent-editing/papers/2403-14548v2-2024-dino-tracker-taming-dino-for-self-supervised-point-tracking-in/ocr/paper/doc_0.md",
+      "markdown_image_paths": [],
+      "output_image_paths": []
+    }
+  ]
+}

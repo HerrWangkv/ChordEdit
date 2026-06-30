@@ -1,5 +1,5 @@
 # Orchestrator State
-_最后同步：2026-06-30（/omp:sync；纳入 compare.py 统一引擎重组）_
+_最后同步：2026-06-30（/omp:sync；+4场景泛化 + survey + 求解器消融，投影默认CG@30）_
 
 > **工具链状态（2026-06-30 重组）**：新规范运行器 = 根目录 `compare.py`（机制=命名 Recipe，多场景，已验证复现历史数字）；旧 h6_*.py 归档 `experiments/`（含负结果机制实现 + README）。`results/`/`.hf_cache/`/literature PDF/`*.log` 已 gitignore。下轮泛化验证直接 `compare.py --scene <非bear> --methods crn,combo_xview_p1,prox06 --source-prompt ... --target-prompt ...`。
 

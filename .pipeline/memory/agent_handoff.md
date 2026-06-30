@@ -43,3 +43,9 @@
 - 用 Docker `chordedit-vggt` 运行；命令模板：
   `docker run --rm --gpus all -e CUDA_VISIBLE_DEVICES=4 -w /app -v "$(pwd)":/app chordedit-vggt python3 evaluate.py`
 - GPU 4/5/6 空闲（0–3,7 占用）。CLIP 需 `use_safetensors=True`。
+
+## 2026-06-30 — 三轮 Survey 交接（Conductor → Ideation/Writer）
+- 语料 50→**62 篇**（+13 下载，6 高相关；pdfminer OCR）。覆盖：免训练跨视图/参照注意力、跨视图一致性度量、proximal/renoise 精修、一致性-保真/OT 编辑。
+- **新颖性警报（gap_matrix 三轮增量）**：FlowSlider(2604.02088) 已在**单图**做 fidelity/steering 正交分解 + 强度滑块；SAM-Flow(2606.06228)/FusionEdit(2602.08725) 已有单图 localized/软-mask/注意力调制免训练编辑。⇒ **护城河收紧到 MULTI-VIEW**：cross-view attention mode-lock + trust-gated 投影 + ModeCons 双轴 + 多视角 ceiling + 适用边界。写 related work 必须引用并区分这三篇。
+- 新空白 G4(多视角强度控制)/G5(ModeCons 语义轴)/G6(proximal 作多视角放大器)。
+- 待办：精读 FlowSlider/SAM-Flow/FusionEdit 全文做逐点 differentiation 表（related work 用）；可作为 baseline 候选（单图版对照多视角版）。

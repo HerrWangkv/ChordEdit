@@ -1,0 +1,22 @@
+{
+  "source": "arxiv",
+  "title": "Patch-Based Stochastic Attention for Image Editing",
+  "authors": [
+    "Nicolas Cherel",
+    "Andrés Almansa",
+    "Yann Gousseau",
+    "Alasdair Newson"
+  ],
+  "abstract": "Attention mechanisms have become of crucial importance in deep learning in recent years. These non-local operations, which are similar to traditional patch-based methods in image processing, complement local convolutions. However, computing the full attention matrix is an expensive step with heavy memory and computational loads. These limitations curb network architectures and performances, in particular for the case of high resolution images. We propose an efficient attention layer based on the stochastic algorithm PatchMatch, which is used for determining approximate nearest neighbors. We refer to our proposed layer as a \"Patch-based Stochastic Attention Layer\" (PSAL). Furthermore, we propose different approaches, based on patch aggregation, to ensure the differentiability of PSAL, thus allowing end-to-end training of any network containing our layer. PSAL has a small memory footprint and can therefore scale to high resolution images. It maintains this footprint without sacrificing spatial precision and globality of the nearest neighbors, which means that it can be easily inserted in any level of a deep architecture, even in shallower levels. We demonstrate the usefulness of PSAL on several image editing tasks, such as image inpainting, guided image colorization, and single-image super-resolution. Our code is available at: https://github.com/ncherel/psal",
+  "year": 2022,
+  "published": "2022-02-07T13:42:00Z",
+  "landing_page": "https://arxiv.org/abs/2202.03163v4",
+  "pdf_url": "https://arxiv.org/pdf/2202.03163v4.pdf",
+  "doi": "10.1016/j.cviu.2023.103866",
+  "arxiv_id": "2202.03163v4",
+  "venue": "arXiv",
+  "rank": 5,
+  "paper_slug": "2202-03163v4-2022-patch-based-stochastic-attention-for-image-editing",
+  "local_pdf_path": "/storage_local/kwang/repos/ChordEdit/.pipeline/literature/multiview-consistent-editing/papers/2202-03163v4-2022-patch-based-stochastic-attention-for-image-editing/paper.pdf",
+  "pdf_status": "downloaded"
+}

@@ -1,7 +1,10 @@
 # Project Truth
-_最后同步：2026-06-30（/omp:sync；研究结果含 H5/COMBO/ModeCons/proximal-refinement；新增 compare.py 统一引擎重组）_
+_最后同步：2026-06-30（/omp:sync；+4场景泛化 + 三轮survey/differentiation + 求解器消融(CG默认)）_
 
-> **工具链**：所有机制现统一在根目录 `compare.py`（命名 Recipe，多场景，`--methods all` 全扫，已验证复现历史数字）；旧 h6_*.py 归档 `experiments/`（负结果机制实现 + README 映射）。
+> **工具链**：所有机制统一在根目录 `compare.py`（命名 Recipe，多场景，`--methods all` 全扫，`--solver-bench` 求解器评估）；旧 h6_*.py 归档 `experiments/`。
+> **泛化已验证**：双轴规律(xview升ModeCons/prox06最高ModeCons/combo_p1最低Ph/TGC降ModeCons) 在 bear/face→Einstein/person→Superman/fangzhou→clown **4/4 复现**；适用边界=编辑语义跳跃(bear石像→野熊最严苛、人→人物几乎无保真代价)。
+> **求解器**：(★) 投影类 recipe(γ=50) 默认 **symmetric CG @30**（Prop1 SPD，矩阵-free，warp伴随用autograd vjp）——4场景一致更优(directed Jacobi 常停滞且过平滑掉CLIP；CG保真更好、真收敛)；PCG对角=负结果；γ=1 recipe 保留Jacobi。directed-Jacobi 留作 ablation(tgc_p1_jac/prox06_jac)。
+> **新颖性收紧**：三轮 survey 发现 FlowSlider(2604.02088)/SAM-Flow(2606.06228)/FusionEdit(2602.08725) 已在**单图**做 fidelity/steering分解·软mask局部化·注意力调制 → 护城河=**MULTI-VIEW**(见 related_work_differentiation.md)。
 
 ## 研究主题
 Multi-View Consistent Image Editing built on ChordEdit (one-step low-energy transport)

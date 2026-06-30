@@ -1,0 +1,21 @@
+{
+  "source": "arxiv",
+  "title": "FusionEdit: Semantic Fusion and Attention Modulation for Training-Free Image Editing",
+  "authors": [
+    "Yongwen Lai",
+    "Chaoqun Wang",
+    "Shaobo Min"
+  ],
+  "abstract": "Text-guided image editing aims to modify specific regions according to the target prompt while preserving the identity of the source image. Recent methods exploit explicit binary masks to constrain editing, but hard mask boundaries introduce artifacts and reduce editability. To address these issues, we propose FusionEdit, a training-free image editing framework that achieves precise and controllable edits. First, editing and preserved regions are automatically identified by measuring semantic discrepancies between source and target prompts. To mitigate boundary artifacts, FusionEdit performs distance-aware latent fusion along region boundaries to yield the soft and accurate mask, and employs a total variation loss to enforce smooth transitions, obtaining natural editing results. Second, FusionEdit leverages AdaIN-based modulation within DiT attention layers to perform a statistical attention fusion in the editing region, enhancing editability while preserving global consistency with the source image. Extensive experiments demonstrate that our FusionEdit significantly outperforms state-of-the-art methods. Code is available at \\href{https://github.com/Yvan1001/FusionEdit}{https://github.com/Yvan1001/FusionEdit}.",
+  "year": 2026,
+  "published": "2026-02-09T14:34:18Z",
+  "landing_page": "https://arxiv.org/abs/2602.08725v1",
+  "pdf_url": "https://arxiv.org/pdf/2602.08725v1.pdf",
+  "doi": null,
+  "arxiv_id": "2602.08725v1",
+  "venue": "arXiv",
+  "rank": 6,
+  "paper_slug": "2602-08725v1-2026-fusionedit-semantic-fusion-and-attention-modulation-for-traini",
+  "local_pdf_path": "/storage_local/kwang/repos/ChordEdit/.pipeline/literature/multiview-consistent-editing/papers/2602-08725v1-2026-fusionedit-semantic-fusion-and-attention-modulation-for-traini/paper.pdf",
+  "pdf_status": "downloaded"
+}

@@ -1,5 +1,7 @@
 # Execution Context
-_最后同步：2026-06-30（/omp:sync；纳入 compare.py 统一引擎重组）_
+_最后同步：2026-06-30（/omp:sync；+4场景泛化 + survey + 求解器消融，投影默认 CG@30）_
+
+> **求解器默认（2026-06-30）**：投影类 recipe(γ=50) `solver="cg"`（symmetric CG，~30步收敛，warp 伴随用 autograd vjp）；γ=1 类保留 jacobi。`--solver-bench` 出残差/时间/质量扫描。PCG 对角无效。ablation 参照 = tgc_p1_jac/prox06_jac。
 
 ## 当前任务
 

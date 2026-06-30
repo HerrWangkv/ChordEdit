@@ -68,3 +68,18 @@ ChordEdit 的 low-energy transport 公式针对单图。如何在 transport 目�
 - **G2 — Self-Refine/Self-Consistency 的"视觉跨视角"版本**:Self-Refine/inference-scaling 多在 NLP/单图/视频时间维；**跨视角空间一致**的自精修(anchor-propagate + 共享噪声 + 局部 critique)未见。直接支撑 H6 v2 的差异化。
 - **G3 — 免 3D 表征的共识聚合**:IN2N/EditSplat 用 NeRF/3DGS 作共识聚合器(慢、需 per-scene 优化);用前馈 VGGT 做**免重建**的推理时共识仲裁，无人做。
 - **结论**:H6（visual-CoT 迭代一致 + VGGT 步级验证器 + 免训练免重建）落在 G1∩G2∩G3，差异化清晰；最大风险是 reviewer 对标 IN2N IDU——须强调 single-step editor + 推理仲裁 + 免训练。
+
+## 三轮 Survey 增量 (2026-06-30)——围绕"演化后的双轴贡献"(+13 篇下载，6 篇高相关，语料 62 篇)
+覆盖四方向：① 免训练跨视图/参照注意力；② 跨视图身份/语义一致性度量；③ 单步/少步编辑 + proximal/renoise 精修；④ 一致性-保真权衡 / OT 编辑理论。
+（备注：Semantic Scholar 再次 429 限流，语料以 arXiv 为主；"cross-view" 关键词召回若干离题项——多视图聚类/场景补全/手语识别/前馈视图合成，已在 literature_bank 标 LOW。）
+
+### ⚠ 新颖性警报与定位收紧（最重要）
+- **FlowSlider (2604.02088, 2026, 免训练)**：把 **FlowEdit 的 update 分解为 fidelity 项(源条件稳定器,保身份/结构) + steering 项(驱动语义跃迁)**，并称**两项近似正交**，只缩放 steering 项即可稳定控制编辑强度。⇒ 这是我们"保真-编辑强度分解 / proximal 强度旋钮"的**单图先到版本**。**定位影响**：单图内的 fidelity/steering 正交分解**不能再当我们的新颖点**；我们的新颖必须牢牢落在**多视角**：cross-view attention 锁 mode + trust-gated 几何投影 + **ModeCons 语义轴** + 多视角 ceiling 刻画。proximal-refinement 强度控制要定位为 FlowSlider 思想的**多视角一致**对应物（引用并区分）。
+- **SAM-Flow (2606.06228, 2026, 免训练)**：source-anchored masked flow，明确批评"全局 latent 编辑"，做**局部/掩码**编辑保背景。⇒ 与我们 trust-gated **局部**耦合同源动机（都反对全局），但仍是**单图背景保持**，无多视角。需引用为"localized training-free editing"近邻并区分（我们 localize 的是跨视角耦合而非单图编辑区）。
+- **FusionEdit (2602.08725, 2026, 免训练)**：注意力调制 + **软 mask**（批硬 mask 边界伪影）。⇒ 与我们 trust-gate 软门控 + cross-view attention 同构件，但单图。
+- **结论**：单图免训练编辑空间 2026 极度拥挤，且 fidelity/steering 分解、软 mask 局部化、注意力调制**都已有单图版**。**我们唯一稳固的护城河 = MULTI-VIEW**：(i) cross-view attention 作 mode-lock（4/4 场景 ModeCons↑）、(ii) trust-gated 几何投影 P_C、(iii) ModeCons 双轴 + 几何/语义正交、(iv) "convincing 细节天然逐视角→全构图锁封顶保真"的多视角 ceiling、(v) 适用边界=编辑语义跳跃。
+
+### 新确认/强化的空白
+- **G4 — 多视角的 fidelity/steering 强度控制**：FlowSlider 在单图做正交强度滑块；**跨视角一致**地缩放编辑强度（我们的 prox t_end / η，且经 cross-view attention 保持 mode 一致）无人做。
+- **G5 — 语义 mode 一致性度量(ModeCons)**：现有多视角编辑评测几乎只测几何/重投影或 CLIP-dir；**跨视角身份/编辑-mode 一致性的特征级度量**（DINO/CLIP 余弦）作为一致性主轴未被确立（DINO-Tracker 2403.14548 仅提供特征/对应背景）。
+- **G6 — proximal/renoise 作多视角一致放大器**：ReNoise(2403.14602)/FlowSteer(2511.18834) 在单图/少步做 renoise 精修；把 proximal refinement 经 cross-view attention 用作**多视角一致的语义放大器**（我们 prox06 4/4 场景最高 ModeCons）是新用法。

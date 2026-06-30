@@ -50,13 +50,15 @@ def load_gt_cameras(transforms_path, frame_names, hw):
     extr, intr = [], []
     for n in frame_names:
         f = by_name[n]
+        # intrinsics may be per-frame (bear/face) or global at top level (person/fangzhou)
+        g = lambda k: f[k] if k in f else d[k]
         c2w = np.asarray(f["transform_matrix"], dtype=np.float64) @ _GL_TO_CV
         w2c = np.linalg.inv(c2w)[:3, :4]
         extr.append(w2c)
-        sx, sy = W / f["w"], H / f["h"]
+        sx, sy = W / g("w"), H / g("h")
         intr.append(np.array([
-            [f["fl_x"] * sx, 0.0, f["cx"] * sx],
-            [0.0, f["fl_y"] * sy, f["cy"] * sy],
+            [g("fl_x") * sx, 0.0, g("cx") * sx],
+            [0.0, g("fl_y") * sy, g("cy") * sy],
             [0.0, 0.0, 1.0],
         ]))
     return np.asarray(extr), np.asarray(intr)

@@ -1,5 +1,23 @@
 # Decision Log
 
+## 2026-06-30 — 4场景泛化 + 三轮survey + 求解器消融（CG 取代 Jacobi 作投影默认）
+
+**(1) 泛化验证（compare.py 跨场景）**：双轴规律在 bear/face→Einstein/fangzhou→clown/person→Superman **4/4 复现**：
+- xview 升 ModeCons（4/4）、prox06=最高 ModeCons（4/4）、combo_p1=最低 Ph（4/4）、TGC 降 ModeCons（3/4，person 例外）。
+- **新发现：保真代价是场景相关的，bear 是最坏情形**——locked corner CLIP 掉幅 bear 0.236→0.126(严重) > fangzhou(中) > person 0.262→0.249 / face 0.204→0.210(几乎不掉)。**适用边界 = 编辑语义跳跃幅度**（石像→野熊最狠，人→人物几乎无代价）。修了两个多场景 bug（.jpg/.png 自适应；load_gt_cameras 支持全局 intrinsics）。
+
+**(2) 三轮 survey（50→62 篇）+ differentiation**：见 gap_matrix 三轮增量 / related_work_differentiation.md。
+- **新颖性警报**：FlowSlider(2604.02088) 已在**单图**做 fidelity/steering 正交分解+强度滑块；SAM-Flow(2606.06228)/FusionEdit(2602.08725) 已有单图 localized/软-mask/注意力调制免训练编辑。⇒ **护城河收紧到 MULTI-VIEW**（cross-view attention mode-lock + trust-gated 投影 + ModeCons 双轴 + 多视角 ceiling + 适用边界）。这三篇逐视角独立跑可作 baseline。
+
+**(3) 求解器消融（4 场景，theory gap ii）**：(★) 正规方程 `K U=a·c`。
+- **directed Jacobi（现状）vs symmetric CG（H=aI+βL，Prop1 SPD，矩阵-free，warp 伴随用 autograd vjp）**：
+  - **收敛**：CG 到 1% 残差迭代数全场景 < Jacobi；γ=50 时 **Jacobi 在 bear/face 停滞**（40 步不到 1%），CG 15–27 步收敛（Prop2 预测 q→1）。
+  - **质量（多场景才看清）**：稳健效应是 **保真 CLIP，不是 Ph**——4 场景 **CG 的 CLIP 全部更高**（directed Jacobi 过度平滑，迭代越多 CLIP 越掉）；Ph 已逼近/低于 floor 处于过平滑区，差异意义小。
+  - **加迭代无益**：Jacobi 平台+CLIP 退化；CG ~30 步收敛后稳定。**CG@30 全场景甜点**。
+  - **PCG（对角预条件）= 负结果**：不稳定（病态在 warp 子空间非对角），不优于 plain CG。更复杂求解器 overkill（0.085 已 sub-floor 过平滑 + xview 开启后求解器不可见）。
+  - **with-xview 时求解器视觉/指标差别基本消失**（一致性来自 cross-view attention，非几何求解器精度）——干净的消融论点。
+- **决策**：投影类 recipe（γ=50）默认切 **symmetric CG @ 30 iters**；γ=1 recipe 保留 Jacobi（已快速收敛）。directed-Jacobi 留作 ablation 参照。
+
 ## 2026-06-30 — 代码重组（工具链，非研究结论）
 
 把散落的 h6_*.py 原型统一成根目录 **`compare.py`**：每个机制 = 命名 Recipe（noise/xview/gamma/trust/eta/proj_detail/t_end/n_prox），16 个预设 + 多场景 + 自动指标表/对照网格。已验证复现历史数字（crn/tgc_t1/combo_xview_p1/prox06 完全一致，机制无漂移）。旧 19 个原型 git mv 到 `experiments/`（保留=负结果机制唯一实现 + README 映射机制→结论，作论文 provenance）。清理：`results/`/`.hf_cache/`(10G)/literature PDF(861M)/`*.log` 改为 gitignore（保留磁盘、解除 git 跟踪），修正 .gitignore 畸形行；tracked 285→274。docker 输出 root-owned 已 chown 回用户。**新规范：所有新想法对比走 compare.py，不再新建脚本。**
