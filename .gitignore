@@ -1,2 +1,17 @@
 .DS_Store
 .vscode/
+
+# Local caches / heavyweight artifacts (not versioned)
+__pycache__/
+*.pyc
+.hf_cache/
+weights/
+data/
+results/
+results_*.log
+*.log
+
+# Research-pipeline scratch + agent dirs (live on the multiview branch / locally)
+.pipeline/
+.claude/
+paper/
